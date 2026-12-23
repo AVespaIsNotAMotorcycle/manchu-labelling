@@ -40,6 +40,8 @@ repository's Security tab, not in a public issue.
   linked to the account's ID only, since they are licensed CC BY 4.0.
 - **MongoDB** in production is only on an internal Docker network and the API logs in as a user limited
   to the app's database.
+- **Backups** of the database are encrypted with `age` before they leave the server, which only has the
+  public key. The backup script keeps the R2 key and the database password out of the process list.
 
 ## Hidden checks
 
@@ -56,7 +58,29 @@ IDs are encrypted for one user (`server/src/handles.ts`). Another user's address
 
 [`docs/security-review-brief.md`](docs/security-review-brief.md) is the brief for an independent reviewer,
 human or AI: what matters most, attacks to try, how to run the app locally, and how to report findings.
-`npm audit` found no known vulnerabilities in any dependency on 2026-11-16.
+`npm audit` found no known vulnerabilities in any dependency on 2026-12-23, after updating mongoose (for
+the MongoDB driver) and Vite. New advisories appear often, so run it again before every deployment.
+
+## Independent review, 2026-12
+
+Another AI reviewer went through the brief. It found no way to take over an account or skip two-factor
+authentication. It read the code but did not run the app, and did not cover the Python pipeline. These were fixed
+on 2026-12-23:
+
+- Past checks and quiz images had the same ID and address for every user, so a labeler could have
+  published a list of checks. Each user now gets their own.
+- The MongoDB driver and Vite had known vulnerabilities.
+- Every request over a rate limit sent an alert email.
+- An invite that still worked after registering a taken email showed that the email had an account, and
+  an invite holder could register someone else's address under their own password.
+- Losing qualification at once showed that the last image was a failed check.
+- Reviewers could confirm held-back words that they had labelled.
+- A few IPv6 ranges could fill the password queue and block logins.
+- The backup script showed the R2 key and database password in the process list, and backups were not
+  encrypted.
+- A build on a machine with the Abkai and XM fonts included them.
+- Transcriptions had no length limit, credited names could add Markdown links to `CONTRIBUTORS.md`, and
+  turning two-factor authentication on or off left other sessions logged in.
 
 ## Review, 2026-11-16
 
@@ -69,6 +93,8 @@ review is still recommended before a wide launch. Found and fixed during the rev
 
 Known risks that remain:
 
+- **Checks can still be matched by their picture.** Two users given the same check see the same image, so
+  a group that shares pictures and answers could recognise checks, though not by ID or address.
 - **Lockout.** Anyone who knows a user's email can fail 10 logins and lock that account for up to an
   hour. Alerts make this visible. A per-account limit is the usual trade-off against guessing.
 - **Stolen sessions** last up to 7 days unless the user changes their password.
@@ -79,6 +105,7 @@ Known risks that remain:
 - **Published releases leave gaps** where held-back words and active checks were removed. A labeler who
   compares their history with a release could guess that a missing word is a check or held back. The
   hold-back rate makes the two indistinguishable.
-- **Fonts**: the Abkai and XM fonts are not served. The production images leave them out, and users add
+- **Fonts**: the Abkai and XM fonts are not served. Every build leaves them out, and fails if a `.ttf`
+  file would be included. The production images do not contain them either. Users add
   their own font files, which stay in their browser and never reach the server. A font file is checked by
   loading it with the browser's font loader and is limited to 20 MB.

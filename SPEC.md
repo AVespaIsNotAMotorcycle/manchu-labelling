@@ -461,8 +461,8 @@ labels under the pseudonymous ID, since they are already licensed CC BY 4.0.
   account from the Account page, which removes the email, password, credit name, and two-factor
   secrets and keeps labels, disputes, and reviews under the account's ID.
 - A security review of the whole authentication flow. A first review is recorded in `SECURITY.md`,
-  with the risks that remain. It was done by the AI assistant that wrote the code, so an independent
-  review is still needed.
+  with the risks that remain. It was done by the AI assistant that wrote the code. An independent AI review
+  followed in December 2026, and its findings are fixed and listed there too.
 - ~~Permission for any font served to users~~ Done by not serving them: production serves only Noto Sans
   Mongolian, and users add their own fonts, which stay in their browser (see below).
 
@@ -598,7 +598,7 @@ Answered on 2026-11-16:
 1. **Manuscript known labels** are confirmed by reviewers or admins, ideally trained Manjurists. Moving
    candidate review from `review_candidates.py` into the app is left until after the first release.
 2. **Hosting:** one VPS running Docker Compose, with the API, MongoDB on a private Docker network,
-   and Caddy for HTTPS. Images are on R2, and a nightly `mongodump` goes to R2. As built in `deploy/`,
+   and Caddy for HTTPS. Images are on R2, and a nightly encrypted `mongodump` goes to R2. As built in `deploy/`,
    images are served from the server's disk and synced to R2 nightly with the database dump. Serving
    them from R2 needs a storage adapter, which is not built yet.
 3. **Undoing a held-back decision:** allowed, as described in section 7.
