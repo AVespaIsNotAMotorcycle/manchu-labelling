@@ -2,6 +2,7 @@ import { manchuToAbkai } from "@manchu-labelling/script";
 import { Types } from "mongoose";
 
 import { canSettle, settleImages, UNDO_WINDOW_MS, type Status } from "./consensus.ts";
+import { imageUrlFor } from "./handles.ts";
 import { WordImage, WordInstance } from "./models/crops.ts";
 import { KnownLabel, LabelReview } from "./models/labels.ts";
 import { ReleasedWord } from "./models/releases.ts";
@@ -17,7 +18,7 @@ const withAbkai = (manchu?: string | null) => (manchu ? { manchu, abkai: manchuT
  * for admins. Active hidden checks and words moved to the quiz are left out, since their answers are
  * known and they are not crowd work.
  */
-export async function labelledImages(options: { status?: Status; page?: number }) {
+export async function labelledImages(viewer: Types.ObjectId, options: { status?: Status; page?: number }) {
   const [settlements, hidden, released] = await Promise.all([
     settleImages(),
     KnownLabel.distinct("wordImage", { state: { $in: ["active", "quiz"] } }),
@@ -78,9 +79,9 @@ export async function labelledImages(options: { status?: Status; page?: number }
       const review = reviewOf.get(id);
       return {
         id,
-        imageUrl: `/api/images/${image.imageKey}`,
+        imageUrl: imageUrlFor(viewer, image.imageKey),
         context: {
-          pageImageUrl: `/api/images/${pageRecord.imageKey}`,
+          pageImageUrl: imageUrlFor(viewer, pageRecord.imageKey),
           width: pageRecord.width,
           height: pageRecord.height,
           box: image.box,

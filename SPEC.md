@@ -296,6 +296,9 @@ quiz feedback.
 - Checks make up about 20% of a user's first 100 images and 8% after that.
 - Nothing in the API may reveal a check image. Responses, image URLs, and IDs look the same as those
   for ordinary images, and the client receives no answers.
+- IDs and image URLs are different for every user, including for quiz images and past checks, so that
+  labelers cannot share a list of checks and their answers. The pictures themselves are the same, so a
+  determined group could still match them by content.
 - A check is a real crop from an ingested volume with a known answer, so its page view is real too.
   Answers are imported with `import-known-labels`, which names crops by their segmentation file name
   and records who supplied them. An existing answer is never overwritten.

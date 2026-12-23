@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 import { currentUser, requireAdmin, requireUser } from "../auth.ts";
 import { AccountError, createInvite, inviteUrl } from "../accounts.ts";
 import type { Status } from "../consensus.ts";
+import { imageUrlFor } from "../handles.ts";
 import { ruleOnReview } from "../crop-reviews.ts";
 import { labelledImages } from "../labelled.ts";
 import { CropReview, WordImage } from "../models/crops.ts";
@@ -23,7 +24,7 @@ adminRouter.get("/crop-reviews", async (_request, response) => {
       reason: review.reason,
       crops: review.crops.map((crop) => ({
         id: String(crop),
-        imageUrl: `/api/images/${keys.get(String(crop))}`,
+        imageUrl: imageUrlFor(currentUser(response)._id, keys.get(String(crop)) ?? ""),
       })),
     })),
   });
@@ -111,5 +112,5 @@ adminRouter.get("/labelled", async (request, response) => {
     response.status(400).json({ error: "This filter is not valid" });
     return;
   }
-  response.json(await labelledImages({ status: status as Status | undefined, page }));
+  response.json(await labelledImages(currentUser(response)._id, { status: status as Status | undefined, page }));
 });

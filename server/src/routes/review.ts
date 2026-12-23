@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 
 import { checkResults } from "../checks.ts";
 import { currentUser, requireReviewer, requireUser } from "../auth.ts";
+import { imageUrlFor } from "../handles.ts";
 import { DisputeError, resolveDispute } from "../disputes.ts";
 import { agreementsToReview, reviewAgreement, undoableDecisions, undoDecision } from "../held-back.ts";
 import { parseAnswer } from "../label-input.ts";
@@ -16,10 +17,8 @@ import { TrainingItem } from "../models/training.ts";
 export const reviewRouter = Router();
 reviewRouter.use(requireUser, requireReviewer);
 
-const imageUrl = (key: string) => `/api/images/${key}`;
-
 /** The crops and pages for some images, to show each with its place on the page. */
-async function imageContexts(ids: readonly Types.ObjectId[]) {
+async function imageContexts(reviewer: Types.ObjectId, ids: readonly Types.ObjectId[]) {
   const crops = await WordImage.find({ _id: { $in: ids } }).lean();
   const pages = await Page.find({ _id: { $in: crops.map(({ page }) => page) } }).lean();
   const pageById = new Map(pages.map((page) => [String(page._id), page]));
@@ -30,9 +29,9 @@ async function imageContexts(ids: readonly Types.ObjectId[]) {
       return [
         String(crop._id),
         {
-          imageUrl: imageUrl(crop.imageKey),
+          imageUrl: imageUrlFor(reviewer, crop.imageKey),
           context: {
-            pageImageUrl: imageUrl(page.imageKey),
+            pageImageUrl: imageUrlFor(reviewer, page.imageKey),
             width: page.width,
             height: page.height,
             box: crop.box,
@@ -51,7 +50,7 @@ reviewRouter.get("/disputes", async (_request, response) => {
     .lean();
   const checkImages = disputes.flatMap(({ wordImage }) => (wordImage ? [wordImage] : []));
   const [contexts, items, results] = await Promise.all([
-    imageContexts(checkImages),
+    imageContexts(currentUser(response)._id, checkImages),
     TrainingItem.find({ _id: { $in: disputes.map(({ trainingItem }) => trainingItem) } }).lean(),
     checkResults(),
   ]);
@@ -68,7 +67,7 @@ reviewRouter.get("/disputes", async (_request, response) => {
       };
       if (dispute.kind === "quiz") {
         const item = itemById.get(String(dispute.trainingItem));
-        return { ...base, imageUrl: imageUrl(item?.imageKey ?? ""), source: item?.source };
+        return { ...base, imageUrl: imageUrlFor(currentUser(response)._id, item?.imageKey ?? ""), source: item?.source };
       }
       const graded = results.filter(({ wordImage }) => wordImage.equals(dispute.wordImage));
       return {
@@ -110,7 +109,7 @@ reviewRouter.post("/disputes/:id", async (request, response) => {
 /** Held-back images whose labelers agree, for a reviewer to confirm as hidden checks. */
 reviewRouter.get("/held-back", async (_request, response) => {
   const agreements = await agreementsToReview();
-  const contexts = await imageContexts(agreements.map(({ wordImage }) => wordImage));
+  const contexts = await imageContexts(currentUser(response)._id, agreements.map(({ wordImage }) => wordImage));
   response.json({
     items: agreements.map(({ wordImage, category, manchu, labelers }) => {
       const context = contexts.get(String(wordImage));
@@ -153,7 +152,7 @@ reviewRouter.post("/held-back/:id", async (request, response) => {
 /** Recent decisions on held-back answers, newest first, so that a mistake can be undone. */
 reviewRouter.get("/held-back-decisions", async (_request, response) => {
   const decisions = await undoableDecisions();
-  const contexts = await imageContexts(decisions.map(({ wordImage }) => wordImage));
+  const contexts = await imageContexts(currentUser(response)._id, decisions.map(({ wordImage }) => wordImage));
   response.json({
     items: decisions.map(({ wordImage, decision, category, manchu, createdAt }) => ({
       id: String(wordImage),
@@ -184,7 +183,7 @@ reviewRouter.post("/held-back/:id/undo", async (request, response) => {
 /** Images whose labels did not settle them, with the readings given, for a reviewer to decide. */
 reviewRouter.get("/labels", async (_request, response) => {
   const images = await imagesForReview(currentUser(response)._id);
-  const contexts = await imageContexts(images.map(({ wordImage }) => wordImage));
+  const contexts = await imageContexts(currentUser(response)._id, images.map(({ wordImage }) => wordImage));
   response.json({
     items: images.map(({ wordImage, readings }) => ({
       id: String(wordImage),

@@ -77,6 +77,8 @@ database, and `API_TARGET` pointing the client at that server.
 - **Never send a quiz answer before the user answers.**
 - **Never let the API reveal a hidden check image.** Responses, image URLs, and IDs must look the same
   as those for ordinary images, and the client must not receive answers.
+- **Never send an image ID or storage key to a labeler.** They are the same for everyone, so labelers
+  could share which images are checks. Use the user's assignment or label ID, and `server/src/handles.ts`.
 - **Never delete or overwrite labels.** Annotations are append-only, and trust is computed at export.
 - **Transcriptions record what is written,** not the intended word.
 - **Do not add public registration** until the security checklist in SPEC.md is done.

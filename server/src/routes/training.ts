@@ -2,6 +2,7 @@ import { manchuToMollendorff } from "@manchu-labelling/script";
 import { Router } from "express";
 
 import { currentUser, requireLicense, requireUser } from "../auth.ts";
+import { imageUrlFor, sealHandle } from "../handles.ts";
 import { parseText } from "../label-input.ts";
 import { CATEGORIES } from "../models/labels.ts";
 import { isScriptClass, type ScriptClass } from "../models/sources.ts";
@@ -54,7 +55,10 @@ for (const [path, mode] of MODES) {
     const { item } = current;
     response.json({
       // The answer must only ever be sent after the user has answered.
-      item: item && { id: String(item._id), imageUrl: `/api/images/${item.imageKey}` },
+      item: item && {
+        id: sealHandle(user, "quiz", String(item._id)),
+        imageUrl: imageUrlFor(user, item.imageKey),
+      },
       progress: await getProgress(user, scriptClass),
     });
   });

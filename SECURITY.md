@@ -42,6 +42,11 @@ The rules in `CLAUDE.md` apply: the API must never reveal which images are hidde
 answers are only sent after the user answers. Past checks appear on a user's Progress page only after
 25 more labels.
 
+Users never see an image's own ID or storage key, since those would be the same for everyone, and a
+posted list of IDs and answers would show others which images are checks. Labelling uses the ID of the
+user's own assignment, the Progress page uses the ID of their own label, and image addresses and quiz
+IDs are encrypted for one user (`server/src/handles.ts`). Another user's address does not load.
+
 ## Independent review
 
 [`docs/security-review-brief.md`](docs/security-review-brief.md) is the brief for an independent reviewer,

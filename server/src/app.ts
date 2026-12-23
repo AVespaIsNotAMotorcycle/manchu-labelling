@@ -1,7 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import session, { type Store } from "express-session";
 
-import { requireUser } from "./auth.ts";
+import { currentUser, requireUser } from "./auth.ts";
+import { openHandle } from "./handles.ts";
 import { adminRouter } from "./routes/admin.ts";
 import { createAuthRouter } from "./routes/auth.ts";
 import { labellingRouter } from "./routes/labelling.ts";
@@ -82,9 +83,9 @@ export function createApp(options: AppOptions): express.Express {
   app.use("/api/review", reviewRouter);
   app.use("/api/admin", adminRouter);
 
-  app.get("/api/images/:key", requireUser, (request, response) => {
-    const { key } = request.params;
-    if (typeof key !== "string" || !IMAGE_KEY.test(key)) {
+  app.get("/api/images/:handle", requireUser, (request, response) => {
+    const key = openHandle(currentUser(response)._id, "image", request.params.handle);
+    if (key === null || !IMAGE_KEY.test(key)) {
       response.status(404).end();
       return;
     }

@@ -3,6 +3,7 @@ import { Router, type Response } from "express";
 import { Types } from "mongoose";
 
 import { currentUser, requireLicense, requireUser } from "../auth.ts";
+import { imageUrlFor } from "../handles.ts";
 import { parseText } from "../label-input.ts";
 import { WordImage } from "../models/crops.ts";
 import { Annotation, Assignment, CATEGORIES, type Category } from "../models/labels.ts";
@@ -15,29 +16,28 @@ import { qualifiedClasses } from "../training.ts";
 export const labellingRouter = Router();
 labellingRouter.use(requireUser, requireLicense);
 
-const imageUrl = (key: string) => `/api/images/${key}`;
-
 /**
  * Builds what a labeler sees. This must look the same for every image, whether or not it is a hidden
- * check, so it must never read from `knownLabels`.
+ * check, so it must never read from `knownLabels`. The ID is the user's own assignment, not the image's,
+ * so that labelers cannot compare IDs to work out which images are checks.
  */
-async function describeImage(id: Types.ObjectId) {
-  const image = await WordImage.findById(id).orFail();
+async function describeImage(assignment: { _id: Types.ObjectId; user: Types.ObjectId; wordImage: Types.ObjectId }) {
+  const image = await WordImage.findById(assignment.wordImage).orFail();
   const page = await Page.findById(image.page).orFail();
   const volume = await Volume.findById(page.volume).orFail();
   return {
-    id: String(image._id),
-    imageUrl: imageUrl(image.imageKey),
+    id: String(assignment._id),
+    imageUrl: imageUrlFor(assignment.user, image.imageKey),
     style: { production: volume.production, script: volume.script },
   };
 }
 
-async function findAssignment(user: Types.ObjectId, wordImage: string, response: Response) {
-  if (!Types.ObjectId.isValid(wordImage)) {
+async function findAssignment(user: Types.ObjectId, id: string, response: Response) {
+  if (!Types.ObjectId.isValid(id)) {
     response.status(404).json({ error: "Image not found" });
     return null;
   }
-  const assignment = await Assignment.findOne({ user, wordImage });
+  const assignment = await Assignment.findOne({ _id: id, user });
   if (!assignment) response.status(404).json({ error: "Image not found" });
   return assignment;
 }
@@ -69,14 +69,16 @@ async function handOut(response: Response, position: 0 | 1) {
     response.json({ image: null });
     return;
   }
-  const existing = open[position];
-  const wordImage = existing?.wordImage ?? (await pickNextImage(user, scriptClasses));
-  if (!wordImage) {
-    response.json({ image: null });
-    return;
+  let assignment = open[position];
+  if (!assignment) {
+    const wordImage = await pickNextImage(user, scriptClasses);
+    if (!wordImage) {
+      response.json({ image: null });
+      return;
+    }
+    assignment = await Assignment.create({ user, wordImage });
   }
-  if (!existing) await Assignment.create({ user, wordImage });
-  response.json({ image: await describeImage(wordImage) });
+  response.json({ image: await describeImage(assignment) });
 }
 
 labellingRouter.get("/next", (_request, response) => handOut(response, 0));
@@ -88,7 +90,7 @@ labellingRouter.get("/:id/context", async (request, response) => {
   const image = await WordImage.findById(assignment.wordImage).orFail();
   const page = await Page.findById(image.page).orFail();
   response.json({
-    pageImageUrl: imageUrl(page.imageKey),
+    pageImageUrl: imageUrlFor(assignment.user, page.imageKey),
     width: page.width,
     height: page.height,
     box: image.box,
@@ -172,14 +174,16 @@ async function changeableLabel(user: Types.ObjectId) {
 
 /** The user's last answer, with its image, while they can still change it. */
 labellingRouter.get("/last", async (_request, response) => {
-  const latest = await changeableLabel(currentUser(response)._id);
+  const user = currentUser(response)._id;
+  const latest = await changeableLabel(user);
   if (!latest) {
     response.json({ last: null });
     return;
   }
+  const assignment = await Assignment.findOne({ user, wordImage: latest.wordImage }).orFail();
   response.json({
     last: {
-      image: await describeImage(latest.wordImage),
+      image: await describeImage(assignment),
       label: {
         category: latest.category,
         transcription: latest.transcription?.abkai,
@@ -201,7 +205,8 @@ labellingRouter.get("/last", async (_request, response) => {
 labellingRouter.post("/:id/change", async (request, response) => {
   const user = currentUser(response)._id;
   const latest = await changeableLabel(user);
-  if (!latest || String(latest.wordImage) !== request.params.id) {
+  const assignment = latest && (await Assignment.findOne({ user, wordImage: latest.wordImage }));
+  if (!latest || !assignment || String(assignment._id) !== request.params.id) {
     response.status(409).json({ error: "Only your last answer can be changed, within 30 minutes" });
     return;
   }

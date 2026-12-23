@@ -4,6 +4,7 @@ import { Types } from "mongoose";
 
 import { currentUser, requireLicense, requireUser } from "../auth.ts";
 import { DisputeError, disputeCheck, disputeQuiz } from "../disputes.ts";
+import { imageUrlFor, openHandle } from "../handles.ts";
 import { parseAnswer } from "../label-input.ts";
 import { WordImage } from "../models/crops.ts";
 import { Dispute } from "../models/disputes.ts";
@@ -14,12 +15,12 @@ import { accuracyByClass, visibleCheckResults } from "../profile.ts";
 export const profileRouter = Router();
 profileRouter.use(requireUser, requireLicense);
 
-const imageUrl = (key: string) => `/api/images/${key}`;
 const withAbkai = (manchu?: string | null) => (manchu ? { manchu, abkai: manchuToAbkai(manchu).text } : {});
 
 /** The past checks a user may see, after the delay, and their accuracy on them. */
 profileRouter.get("/", async (_request, response) => {
   const user = currentUser(response)._id;
+  const imageUrl = (key: string) => imageUrlFor(user, key);
   const results = await visibleCheckResults(user);
   const shown = [...results].reverse().slice(0, 200);
   const imageIds = shown.map(({ wordImage }) => wordImage);
@@ -55,7 +56,8 @@ profileRouter.get("/", async (_request, response) => {
       const given = labelOf.get(String(label));
       const answer = answerOf.get(String(wordImage));
       return {
-        id: String(wordImage),
+        // The user's own label, since an image ID would be the same for everyone given this check.
+        id: String(label),
         imageUrl: imageUrl(keyOf.get(String(wordImage)) ?? ""),
         scriptClass,
         passed,
@@ -83,13 +85,16 @@ profileRouter.get("/", async (_request, response) => {
   });
 });
 
-/** Disputes the answer to a past check in the user's history, or to a quiz image they answered. */
+/**
+ * Disputes the answer to a past check, named by the user's own label on it, or to a quiz image they
+ * answered, named by their handle for it.
+ */
 profileRouter.post("/disputes", async (request, response) => {
   const { kind, id, note } = request.body ?? {};
   const proposed = parseAnswer(request.body);
   if (
     (kind !== "check" && kind !== "quiz") ||
-    !Types.ObjectId.isValid(id) ||
+    typeof id !== "string" ||
     !proposed ||
     (note !== undefined && (typeof note !== "string" || note.length > 2000))
   ) {
@@ -97,11 +102,15 @@ profileRouter.post("/disputes", async (request, response) => {
     return;
   }
   const user = currentUser(response)._id;
-  const target = new Types.ObjectId(id as string);
+  const target = kind === "check" ? id : openHandle(user, "quiz", id);
+  if (!target || !Types.ObjectId.isValid(target)) {
+    response.status(400).json({ error: "This dispute is not valid" });
+    return;
+  }
   const text = note?.trim() || undefined;
   try {
-    if (kind === "check") await disputeCheck(user, target, proposed, text);
-    else await disputeQuiz(user, target, proposed, text);
+    if (kind === "check") await disputeCheck(user, new Types.ObjectId(target), proposed, text);
+    else await disputeQuiz(user, new Types.ObjectId(target), proposed, text);
   } catch (error) {
     if (!(error instanceof DisputeError)) throw error;
     response.status(409).json({ error: error.message });

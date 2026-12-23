@@ -11,7 +11,7 @@ export function hashToken(token: string): string {
 }
 
 /** The key that encrypts secrets at rest, such as two-factor secrets. Required in production. */
-function secretsKey(): Buffer {
+export function secretsKey(): Buffer {
   const key = process.env.SECRETS_KEY;
   if (!key) {
     if (process.env.NODE_ENV === "production") throw new Error("SECRETS_KEY must be set in production");

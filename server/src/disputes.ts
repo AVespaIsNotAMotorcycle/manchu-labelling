@@ -21,12 +21,11 @@ const withAbkai = (answer: { category: Category; manchu?: string | null }) => ({
   ...(answer.manchu ? { manchu: answer.manchu, abkai: manchuToAbkai(answer.manchu).text } : {}),
 });
 
-/** Opens a dispute on a past check the user can see in their history. */
-export async function disputeCheck(user: Id, wordImage: Id, proposed: ParsedAnswer, note?: string) {
+/** Opens a dispute on a past check the user can see in their history, named by their label on it. */
+export async function disputeCheck(user: Id, label: Id, proposed: ParsedAnswer, note?: string) {
   const visible = await visibleCheckResults(user);
-  if (!visible.some((result) => result.wordImage.equals(wordImage))) {
-    throw new DisputeError("This image is not in your history");
-  }
+  const wordImage = visible.find((result) => result.label.equals(label))?.wordImage;
+  if (!wordImage) throw new DisputeError("This image is not in your history");
   if (await Dispute.exists({ user, wordImage, resolution: { $exists: false } })) {
     throw new DisputeError("You have already disputed this image");
   }

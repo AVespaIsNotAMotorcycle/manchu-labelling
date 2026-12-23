@@ -62,6 +62,17 @@ class Client {
   }
 }
 
+/** The ID a user sees for an image they were given, which is their own assignment's. */
+async function assignedId(image: Types.ObjectId = imageId, email = "person@example.com") {
+  const user = await User.findOne({ email }).orFail();
+  return String((await Assignment.findOne({ user: user._id, wordImage: image }).orFail())._id);
+}
+
+/** The ID a user sees for a past check, which is their own latest label on it. */
+async function labelId(image: Types.ObjectId | undefined, user: Types.ObjectId) {
+  return String((await Annotation.findOne({ user, wordImage: image }).sort({ createdAt: -1 }).orFail())._id);
+}
+
 async function makeUser(email: string, overrides: object = {}) {
   return User.create({
     email,
@@ -237,11 +248,11 @@ test("hands out an image and keeps giving it until it is labelled", async () => 
   const client = await loggedIn("person@example.com");
   const first = await (await client.request("/api/labelling/next")).json();
   const second = await (await client.request("/api/labelling/next")).json();
-  assert.equal(first.image.id, String(imageId));
+  assert.equal(first.image.id, await assignedId());
   assert.equal(second.image.id, first.image.id);
   assert.equal(await Assignment.countDocuments(), 1);
 
-  const posted = await client.request(`/api/labelling/${imageId}`, {
+  const posted = await client.request(`/api/labelling/${await assignedId()}`, {
     method: "POST",
     body: { category: "manchu", transcription: "manju" },
   });
@@ -256,8 +267,9 @@ test("hands out an image and keeps giving it until it is labelled", async () => 
 test("rejects invalid labels and a second submission", async () => {
   const client = await loggedIn("person@example.com");
   await client.request("/api/labelling/next");
+  const id = await assignedId();
   const post = (body: object) =>
-    client.request(`/api/labelling/${imageId}`, { method: "POST", body });
+    client.request(`/api/labelling/${id}`, { method: "POST", body });
 
   for (const body of [
     { category: "unknown" },
@@ -275,7 +287,7 @@ test("rejects invalid labels and a second submission", async () => {
 test("a client cannot supply its own Manchu text", async () => {
   const client = await loggedIn("person@example.com");
   await client.request("/api/labelling/next");
-  await client.request(`/api/labelling/${imageId}`, {
+  await client.request(`/api/labelling/${await assignedId()}`, {
     method: "POST",
     body: { category: "manchu", transcription: "be", manchu: "ᡳ" },
   });
@@ -284,9 +296,13 @@ test("a client cannot supply its own Manchu text", async () => {
 
 test("users can only see the context of images assigned to them", async () => {
   const client = await loggedIn("person@example.com");
-  assert.equal((await client.request(`/api/labelling/${imageId}/context`)).status, 404);
   await client.request("/api/labelling/next");
-  const context = await (await client.request(`/api/labelling/${imageId}/context`)).json();
+  const id = await assignedId();
+  const other = await loggedIn("other@example.com");
+  for (const path of [id, String(imageId), "nonsense"]) {
+    assert.equal((await other.request(`/api/labelling/${path}/context`)).status, 404);
+  }
+  const context = await (await client.request(`/api/labelling/${id}/context`)).json();
   assert.deepEqual(context.box, { x: 1, y: 2, width: 3, height: 4 });
   assert.equal(context.width, 100);
 });
@@ -295,7 +311,7 @@ test("hands out words imported before the retired field existed", async () => {
   await WordInstance.collection.updateMany({}, { $unset: { retired: "" } });
   const client = await loggedIn("person@example.com");
   const { image } = await (await client.request("/api/labelling/next")).json();
-  assert.equal(image.id, String(imageId));
+  assert.equal(image.id, await assignedId());
 });
 
 test("a labelled image leaves the queue after two users", async () => {
@@ -318,19 +334,28 @@ test("words under review are not handed out", async () => {
   assert.deepEqual(await (await client.request("/api/labelling/next")).json(), { image: null });
 });
 
+/** A response with each user's own IDs and image handles replaced by their lengths. */
+const withoutHandles = (text: string) =>
+  text
+    .replace(/"id":"([0-9a-f]+)"/g, (_, id: string) => `"id":${id.length}`)
+    .replace(/\/api\/images\/([\w-]+)/g, (_, handle: string) => `image:${handle.length}`);
+
 test("the response is identical for an image with a known label", async () => {
   const without = await loggedIn("first@example.com");
-  const before = await (await without.request("/api/labelling/next")).text();
-  const contextBefore = await (await without.request(`/api/labelling/${imageId}/context`)).text();
+  const before = withoutHandles(await (await without.request("/api/labelling/next")).text());
+  const contextBefore = withoutHandles(
+    await (await without.request(`/api/labelling/${await assignedId(imageId, "first@example.com")}/context`)).text(),
+  );
 
   // The same crop, now a hidden check, handed to another user as the queue would.
   await KnownLabel.create({ wordImage: imageId, category: "manchu", manchu: "ᠮᠠᠨᠵᡠ", origin: "test" });
   const withLabel = await loggedIn("second@example.com");
   const user = await User.findOne({ email: "second@example.com" }).orFail();
   await Assignment.create({ user: user._id, wordImage: imageId });
-  assert.equal(await (await withLabel.request("/api/labelling/next")).text(), before);
-  const contextAfter = await (await withLabel.request(`/api/labelling/${imageId}/context`)).text();
-  assert.equal(contextAfter, contextBefore);
+  assert.equal(withoutHandles(await (await withLabel.request("/api/labelling/next")).text()), before);
+  const id = await assignedId(imageId, "second@example.com");
+  const contextAfter = await (await withLabel.request(`/api/labelling/${id}/context`)).text();
+  assert.equal(withoutHandles(contextAfter), contextBefore);
 });
 
 /** Adds an ordinary crop and a hidden check on the test page, and returns their ids. */
@@ -404,13 +429,13 @@ test("holds back words that have no choice yet, and leaves earlier choices alone
 
 test("the response is identical for a held-back image", async () => {
   const client = await loggedIn("first@example.com");
-  const before = await (await client.request("/api/labelling/next")).text();
+  const before = withoutHandles(await (await client.request("/api/labelling/next")).text());
   const image = await WordImage.findById(imageId).orFail();
   await WordInstance.updateOne({ _id: image.instance }, { heldBack: true });
   const other = await loggedIn("second@example.com");
   const user = await User.findOne({ email: "second@example.com" }).orFail();
   await Assignment.create({ user: user._id, wordImage: imageId });
-  assert.equal(await (await other.request("/api/labelling/next")).text(), before);
+  assert.equal(withoutHandles(await (await other.request("/api/labelling/next")).text()), before);
 });
 
 test("checks are more frequent for a user's first 100 images", () => {
@@ -531,6 +556,22 @@ test("a quiz image hides its answer until the user answers", async () => {
   assert.equal(result.correct, true);
   assert.equal(result.answer.abkai, "manju");
   assert.equal(result.answer.mollendorff, "manju");
+});
+
+test("two users get different IDs and addresses for the same quiz image", async () => {
+  await makeBank(1);
+  const clients = [await loggedIn("a@example.com", {}, false), await loggedIn("b@example.com", {}, false)];
+  const items = [];
+  for (const client of clients) {
+    items.push((await (await client.request("/api/training/regular/next")).json()).item);
+    await answerQuiz(client, WRONG);
+  }
+  assert.notEqual(items[0].id, items[1].id);
+  assert.notEqual(items[0].imageUrl, items[1].imageUrl);
+  // One user's ID for a quiz image means nothing coming from another.
+  const body = { kind: "quiz", id: items[0].id, category: "chinese" };
+  assert.equal((await clients[1]?.request("/api/profile/disputes", { method: "POST", body }))?.status, 400);
+  assert.equal((await clients[0]?.request("/api/profile/disputes", { method: "POST", body }))?.status, 201);
 });
 
 test("a reload gives the same quiz image, and it cannot be answered twice", async () => {
@@ -770,11 +811,17 @@ test("reports which classes have quizzes", async () => {
   assert.deepEqual(status.qualified, []);
 });
 
-test("images need a login and a well-formed key", async () => {
+test("images need a login and an address made for that user", async () => {
   assert.equal((await new Client().request(`/api/images/${CROP_KEY}`)).status, 401);
   const client = await loggedIn("person@example.com");
-  assert.equal((await client.request(`/api/images/${CROP_KEY}`)).status, 200);
+  const { image } = await (await client.request("/api/labelling/next")).json();
+  const served = await client.request(image.imageUrl);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get("content-type"), "image/jpeg");
   assert.equal((await client.request("/api/images/..%2Fsecret.jpg")).status, 404);
+  // Neither the stored key nor another user's address works.
+  assert.equal((await client.request(`/api/images/${CROP_KEY}`)).status, 404);
+  assert.equal((await (await loggedIn("other@example.com")).request(image.imageUrl)).status, 404);
 });
 
 test("only admins can read and rule on crop reviews", async () => {
@@ -790,7 +837,7 @@ test("only admins can read and rule on crop reviews", async () => {
   const admin = await loggedIn("admin@example.com", { role: "admin" });
   const list = await (await admin.request("/api/admin/crop-reviews")).json();
   assert.equal(list.reviews.length, 1);
-  assert.equal(list.reviews[0].crops[0].imageUrl, `/api/images/${CROP_KEY}`);
+  assert.equal((await admin.request(list.reviews[0].crops[0].imageUrl)).status, 200);
 
   const ruled = await admin.request(`/api/admin/crop-reviews/${review._id}/ruling`, {
     method: "POST",
@@ -903,7 +950,10 @@ test("past checks and accuracy only show after 25 more labels", async () => {
   await labelOthers(user, 1, 40);
   const after = await (await client.request("/api/profile")).json();
   assert.equal(after.checks.length, 1);
-  assert.equal(after.checks[0].id, String(check));
+  assert.equal(after.checks[0].id, await labelId(check, user));
+  // Nothing on the page is the same for two users given the same check.
+  const image = await WordImage.findById(check).orFail();
+  for (const shared of [String(check), image.imageKey]) assert.ok(!JSON.stringify(after).includes(shared));
   assert.equal(after.checks[0].passed, false);
   assert.equal(after.checks[0].label.abkai, "manj");
   assert.equal(after.checks[0].answer.abkai, "manju");
@@ -917,10 +967,10 @@ test("a reviewer can correct a disputed check, which regrades it", async () => {
   const [check, hidden] = await labelChecks(user, ["manj", "manj"]);
   await labelOthers(user, 25, 1.5);
   // Only the first check has 25 labels after it.
-  const dispute = (id: unknown, body: object = {}) =>
+  const dispute = async (id: Types.ObjectId | undefined, body: object = {}) =>
     client.request("/api/profile/disputes", {
       method: "POST",
-      body: { kind: "check", id, category: "manchu", transcription: "manj", note: "No u", ...body },
+      body: { kind: "check", id: await labelId(id, user), category: "manchu", transcription: "manj", note: "No u", ...body },
     });
   assert.equal((await dispute(hidden)).status, 409);
   assert.equal((await dispute(check, { category: "nonsense" })).status, 400);
@@ -952,7 +1002,7 @@ test("a withdrawn check stops grading, and nobody resolves their own dispute", a
   const user = await userId("reviewer@example.com");
   const [check] = await labelChecks(user, ["manj"]);
   await labelOthers(user, 25, 5);
-  const body = { kind: "check", id: check, category: "illegible" };
+  const body = { kind: "check", id: await labelId(check, user), category: "illegible" };
   assert.equal((await reviewer.request("/api/profile/disputes", { method: "POST", body })).status, 201);
   const [item] = (await (await reviewer.request("/api/review/disputes")).json()).items;
   const resolve = (client: Client) =>
@@ -984,7 +1034,7 @@ test("a disputed quiz image can be withdrawn but not corrected", async () => {
     });
   assert.equal((await resolve("corrected")).status, 409);
   assert.equal((await resolve("withdrawn")).status, 204);
-  assert.equal((await TrainingItem.findById(item.id).orFail()).active, false);
+  assert.equal(await TrainingItem.countDocuments({ active: false }), 1);
 });
 
 test("a reviewer can undo a held-back yes, which withdraws the check, or a no, which reopens it", async () => {
@@ -1190,7 +1240,7 @@ test("an open image from a class the user can no longer label waits until they r
   // The user loses the regular class but keeps running.
   await QuizResetModel.create({ user, scriptClass: "regular" });
   const next = await (await client.request("/api/labelling/next")).json();
-  assert.equal(next.image.id, String(other._id));
+  assert.equal(next.image.id, await assignedId(other._id));
   assert.notEqual(next.image.id, first);
 });
 
@@ -1200,7 +1250,7 @@ test("correcting a check to another category clears its letters", async () => {
   const user = await userId("person@example.com");
   const [check] = await labelChecks(user, ["manj"]);
   await labelOthers(user, 25, 5);
-  await client.request("/api/profile/disputes", { method: "POST", body: { kind: "check", id: check, category: "bad_crop" } });
+  await client.request("/api/profile/disputes", { method: "POST", body: { kind: "check", id: await labelId(check, user), category: "bad_crop" } });
   const [item] = (await (await reviewer.request("/api/review/disputes")).json()).items;
   const body = { outcome: "corrected", category: "bad_crop" };
   assert.equal((await reviewer.request(`/api/review/disputes/${item.id}`, { method: "POST", body })).status, 204);
@@ -1303,7 +1353,8 @@ test("a labeler can change only their last answer, within 30 minutes, keeping th
   assert.equal((await change(second, { category: "manchu" })).status, 400);
   assert.equal((await change(second, { category: "manchu", transcription: "manju" })).status, 201);
 
-  const labels = await Annotation.find({ wordImage: second }).sort({ createdAt: 1, _id: 1 }).lean();
+  const { wordImage } = await Assignment.findById(second).orFail();
+  const labels = await Annotation.find({ wordImage }).sort({ createdAt: 1, _id: 1 }).lean();
   assert.equal(labels.length, 2);
   assert.equal(String(labels[1]?.supersedes), String(labels[0]?._id));
   assert.equal(labels[1]?.transcription?.abkai, "manju");
