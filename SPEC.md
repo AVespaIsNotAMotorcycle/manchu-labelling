@@ -125,6 +125,7 @@ Manjurists.
   Abkai, and Möllendorff.
 - Abkai `q` always means ᠴ. ᡱ is entered through the sequence `qyʻ`, which gives ᡱᡳ. It is not known
   whether ᡱ appears outside that sequence.
+- Typed text is limited to 100 characters.
 - `'` is accepted in place of the Abkai `ʻ` when typing.
 - **Free variation selectors are not stored**, at least for now. A label records letters, not which
   shape of a letter the page used.
@@ -339,6 +340,10 @@ qualification for that script class and must pass the quiz again before labellin
 - If a dispute overturns a known label, the run of failures is recalculated, and qualification is
   restored if that label caused the loss.
 - The message to the user is general. It does not say which images were checks.
+- **[Proposed]** The loss takes effect after 5 to 25 more labels, not at once, so that it does not show
+  which image was the failed check. The number is worked out from a server secret for each user and
+  check, so it is the same each time history is replayed and a user cannot count back. Labels made while
+  waiting are kept, and trust decides whether they count.
 - Qualification is lost after **5 failed checks in a row**. A check fails if any character is missing or
   wrong, so only an exact match passes.
 - As built: each quiz pass is recorded, and whether a user is qualified is worked out each time by
@@ -395,7 +400,8 @@ answers ever being published:
   are append-only, so an undo is a later record that replaces the earlier one. Undoing a yes withdraws
   the known label: grades against it stop counting, as passes or failures, and the crowd labels on it
   count as ordinary labels again. Undoing a no sends the image back for review.
-- Reviewers can confirm held-back answers as well as admins.
+- Reviewers can confirm held-back answers as well as admins, but nobody confirms a word they labelled
+  themselves. It waits for another reviewer.
 
 ## 8. Roles
 
@@ -428,7 +434,8 @@ labels under the pseudonymous ID, since they are already licensed CC BY 4.0.
 
 - ~~Open registration through a verified process, with email verification~~ Done: admins make invite
   links (in the Admin tab, or with `create-invite`), which work once for 14 days and can be tied to an
-  email. New accounts cannot log in until they confirm their email. Registering an email that already
+  email. New accounts cannot log in until they confirm their email, by opening the link and entering the
+  password they registered with. Registering an email that already
   has an account emails its owner instead, so the response reveals nothing.
 - ~~Password reset~~ Done: links last an hour, work once, and sign out every session. Users can also
   change their password from the Account page.

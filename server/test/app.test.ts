@@ -275,6 +275,7 @@ test("rejects invalid labels and a second submission", async () => {
     { category: "unknown" },
     { category: "manchu" },
     { category: "manchu", transcription: "man1ju" },
+    { category: "manchu", transcription: "a".repeat(101) },
     { category: "manchu", transcription: "manju", script: "unknown" },
     { category: "manchu", transcription: "manju", confidence: { transcription: "maybe" } },
   ]) {
@@ -773,6 +774,10 @@ test("5 failed checks in a row cost qualification until the quiz is passed again
   assert.equal((await client.request("/api/labelling/next")).status, 200);
 
   await labelChecks(user, ["manjv"], 6);
+  // The loss waits for at least 5 more labels, so that it does not point at the last image.
+  await labelOthers(user, 4, 7);
+  assert.equal((await client.request("/api/labelling/next")).status, 200);
+  await labelOthers(user, 21, 11);
   assert.equal((await client.request("/api/labelling/next")).status, 403);
   const { progress } = await (await client.request("/api/training/regular/next")).json();
   assert.equal(progress.qualified, false);
@@ -784,6 +789,7 @@ test("overturning a failed check restores qualification lost to it", async () =>
   const client = await loggedIn("person@example.com");
   const user = (await User.findOne({ email: "person@example.com" }).orFail())._id;
   const [first] = await labelChecks(user, ["manjv", "manjv", "manjv", "manjv", "manjv"]);
+  await labelOthers(user, 25, 6);
   assert.equal((await client.request("/api/labelling/next")).status, 403);
   await KnownLabel.updateOne({ wordImage: first }, { state: "withdrawn" });
   assert.equal((await client.request("/api/labelling/next")).status, 200);
@@ -913,6 +919,28 @@ test("an admin can turn down an agreed answer, and it is not offered again", asy
   assert.equal(response.status, 204);
   assert.equal(await KnownLabel.countDocuments(), 0);
   assert.deepEqual((await (await admin.request("/api/review/held-back")).json()).items, []);
+});
+
+test("reviewers do not confirm held-back words they labelled themselves", async () => {
+  const image = await WordImage.findById(imageId).orFail();
+  await WordInstance.updateOne({ _id: image.instance }, { heldBack: true });
+  const reviewer = await loggedIn("reviewer@example.com", { role: "reviewer" });
+  const other = await loggedIn("other@example.com", { role: "reviewer" });
+  await labelBy(imageId, 2, manju);
+  const user = await userId("reviewer@example.com");
+  await Annotation.create({ ...manju, category: "manchu", wordImage: imageId, user, converterVersion: 1 });
+
+  const waiting = async (client: Client) => (await (await client.request("/api/review/held-back")).json()).items.length;
+  assert.equal(await waiting(reviewer), 0);
+  assert.equal((await (await reviewer.request("/api/review/counts")).json()).heldBack, 0);
+  assert.equal(await waiting(other), 1);
+  const decide = (client: Client) =>
+    client.request(`/api/review/held-back/${imageId}`, {
+      method: "POST",
+      body: { decision: "yes", category: "manchu", manchu: manju.transcription.manchu },
+    });
+  assert.equal((await decide(reviewer)).status, 409);
+  assert.equal((await decide(other)).status, 204);
 });
 
 test("ordinary images never go to held-back review", async () => {

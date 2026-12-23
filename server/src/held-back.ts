@@ -62,8 +62,11 @@ async function latestDecisions(images?: readonly Types.ObjectId[]) {
   return new Map(decisions.map((decision) => [String(decision.wordImage), decision]));
 }
 
-/** Held-back images whose labelers agree, and which no reviewer has decided on, oldest word first. */
-export async function agreementsToReview(limit = 50): Promise<Agreement[]> {
+/**
+ * Held-back images whose labelers agree, and which no reviewer has decided on, oldest word first. Images
+ * the reviewer labelled themselves are left out, so that nobody confirms their own answer.
+ */
+export async function agreementsToReview(reviewer: Types.ObjectId, limit = 50): Promise<Agreement[]> {
   const crops = (await WordInstance.distinct("canonicalCrop", {
     heldBack: true,
     retired: { $ne: true },
@@ -94,6 +97,7 @@ export async function agreementsToReview(limit = 50): Promise<Agreement[]> {
   const now = clock.now();
   for (const crop of open) {
     const all = [...(latest.get(String(crop))?.values() ?? [])];
+    if (all.some(({ user }) => user.equals(reviewer))) continue;
     // A labeler can change their answer for 30 minutes, so the agreement waits until then.
     if (all.some(({ createdAt }) => now - (createdAt as Date).getTime() < UNDO_WINDOW_MS)) continue;
     // Only labels from users who were trusted when they made them count towards the agreement.
@@ -118,7 +122,7 @@ export async function reviewAgreement(
   decision: "yes" | "no",
   seen: { category: string; manchu?: string },
 ): Promise<void> {
-  const [agreement] = (await agreementsToReview(Number.MAX_SAFE_INTEGER)).filter(({ wordImage: id }) =>
+  const [agreement] = (await agreementsToReview(reviewer, Number.MAX_SAFE_INTEGER)).filter(({ wordImage: id }) =>
     id.equals(wordImage),
   );
   if (!agreement) throw new Error("This image is not waiting for review");

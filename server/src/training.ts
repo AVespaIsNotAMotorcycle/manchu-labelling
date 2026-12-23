@@ -1,6 +1,8 @@
+import { createHmac } from "node:crypto";
+
 import type { Types } from "mongoose";
 
-import { checkResults } from "./checks.ts";
+import { checkResults, firstLabelTimes } from "./checks.ts";
 import type { Category } from "./models/labels.ts";
 import type { ScriptClass } from "./models/sources.ts";
 import {
@@ -12,6 +14,7 @@ import {
   TrainingState,
   type TrainingKind,
 } from "./models/training.ts";
+import { secretsKey } from "./tokens.ts";
 
 type Id = Types.ObjectId;
 
@@ -97,6 +100,22 @@ export function summarizeAnswers(
 /** Failed hidden checks in a row that cost a user their qualification for a class. */
 export const FAILED_CHECKS_TO_LOSE = 5;
 
+/**
+ * Losing qualification waits for this many more labels after the last failed check. Losing it at once
+ * would show the user that the image they had just labelled was a check.
+ */
+export const LOSS_DELAY = { min: 5, max: 25 };
+
+/**
+ * How many labels a loss waits for after a given failed check. It is worked out from a secret rather than
+ * drawn at random, so that it is the same each time history is replayed, but a user cannot count back
+ * from the moment they lost qualification to the image that caused it.
+ */
+export function lossDelay(user: Id, wordImage: Id): number {
+  const digest = createHmac("sha256", secretsKey()).update(`loss-delay:${user}:${wordImage}`).digest();
+  return LOSS_DELAY.min + (digest.readUInt32BE(0) % (LOSS_DELAY.max - LOSS_DELAY.min + 1));
+}
+
 export interface QualificationState {
   qualified: boolean;
   /** Quiz answers from this moment on count towards passing again. Null if there was never a reset. */
@@ -108,42 +127,55 @@ export interface QualificationState {
 type TimelineEvent =
   | { at: Date; type: "pass" }
   | { at: Date; type: "reset" }
-  | { at: Date; type: "check"; passed: boolean };
+  /** The user first labelled an image, whether or not it was a check. */
+  | { at: Date; type: "label" }
+  /** `delay` is how many more labels a loss caused by this check waits for. */
+  | { at: Date; type: "check"; passed: boolean; delay: number };
 
 /**
  * Replays a user's quiz passes, resets, and hidden check results in a class, in order. A pass qualifies
- * the user. A reset, or 5 failed checks in a row while qualified, takes it away until the next pass.
+ * the user. A reset, or 5 failed checks in a row while qualified, takes it away until the next pass. A
+ * loss from failed checks only takes effect some labels later (see `LOSS_DELAY`).
  * Grades are worked out from current answers, so a dispute that overturns a check can restore
  * qualification.
  */
 export function replayQualification(events: readonly TimelineEvent[]): QualificationState {
-  const order = { reset: 0, pass: 1, check: 2 };
+  const order = { reset: 0, pass: 1, label: 2, check: 3 };
   const sorted = [...events].sort((a, b) => a.at.getTime() - b.at.getTime() || order[a.type] - order[b.type]);
   const state: QualificationState = { qualified: false, since: null, lostToChecks: false };
   let failed = 0;
+  /** Labels left before a loss that has been decided takes effect. */
+  let labelsLeft: number | null = null;
   for (const event of sorted) {
     if (event.type === "pass") {
       state.qualified = true;
       failed = 0;
+      labelsLeft = null;
     } else if (event.type === "reset") {
       Object.assign(state, { qualified: false, since: event.at, lostToChecks: false });
       failed = 0;
-    } else if (state.qualified) {
+      labelsLeft = null;
+    } else if (event.type === "label") {
+      if (labelsLeft === null) continue;
+      labelsLeft -= 1;
+      if (labelsLeft > 0) continue;
+      Object.assign(state, { qualified: false, since: event.at, lostToChecks: true });
+      failed = 0;
+      labelsLeft = null;
+    } else if (state.qualified && labelsLeft === null) {
       failed = event.passed ? 0 : failed + 1;
-      if (failed >= FAILED_CHECKS_TO_LOSE) {
-        Object.assign(state, { qualified: false, since: event.at, lostToChecks: true });
-        failed = 0;
-      }
+      if (failed >= FAILED_CHECKS_TO_LOSE) labelsLeft = event.delay;
     }
   }
   return state;
 }
 
 export async function qualificationStates(user: Id): Promise<Map<ScriptClass, QualificationState>> {
-  const [passes, resets, checks] = await Promise.all([
+  const [passes, resets, checks, labels] = await Promise.all([
     Qualification.find({ user }, "scriptClass qualifiedAt").lean(),
     QuizReset.find({ user }, "scriptClass createdAt").lean(),
     checkResults({ users: [user] }),
+    firstLabelTimes(user),
   ]);
   const events = new Map<ScriptClass, TimelineEvent[]>();
   const add = (scriptClass: string, event: TimelineEvent) => {
@@ -153,7 +185,11 @@ export async function qualificationStates(user: Id): Promise<Map<ScriptClass, Qu
   };
   for (const { scriptClass, qualifiedAt } of passes) add(scriptClass, { at: qualifiedAt, type: "pass" });
   for (const { scriptClass, createdAt } of resets) add(scriptClass, { at: createdAt, type: "reset" });
-  for (const { scriptClass, at, passed } of checks) add(scriptClass, { at, type: "check", passed });
+  for (const { scriptClass, at, passed, wordImage } of checks) {
+    add(scriptClass, { at, type: "check", passed, delay: lossDelay(user, wordImage) });
+  }
+  // Labels in any class count towards the delay.
+  for (const list of events.values()) list.push(...labels.map((at) => ({ at, type: "label" as const })));
   return new Map([...events].map(([scriptClass, list]) => [scriptClass, replayQualification(list)]));
 }
 

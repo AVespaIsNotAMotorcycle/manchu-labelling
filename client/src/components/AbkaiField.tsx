@@ -3,6 +3,9 @@ import { useEffect, useRef } from "react";
 
 import { clearActiveAbkaiField, setActiveAbkaiField } from "../abkai-input.ts";
 
+/** The server refuses anything longer. No Manchu word comes close. */
+const MAX_LENGTH = 100;
+
 export function AbkaiField(props: {
   id: string;
   label: string;
@@ -23,7 +26,9 @@ export function AbkaiField(props: {
       const { value, onChange } = latest.current;
       const start = element?.selectionStart ?? value.length;
       const end = element?.selectionEnd ?? value.length;
-      onChange(value.slice(0, start) + addition + value.slice(end));
+      const next = value.slice(0, start) + addition + value.slice(end);
+      if (next.length > MAX_LENGTH) return;
+      onChange(next);
       requestAnimationFrame(() => {
         element?.focus();
         element?.setSelectionRange(start + addition.length, start + addition.length);
@@ -45,6 +50,7 @@ export function AbkaiField(props: {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
+        maxLength={MAX_LENGTH}
         autoFocus={props.autoFocus}
         disabled={props.disabled}
         value={props.value}

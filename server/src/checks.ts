@@ -107,6 +107,16 @@ export async function checkResults(options: { users?: readonly Id[] } = {}): Pro
   return results.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/** When a user first labelled each of their images, oldest first. */
+export async function firstLabelTimes(user: Id): Promise<Date[]> {
+  const firsts = await Annotation.aggregate<{ at: Date }>([
+    { $match: { user } },
+    { $group: { _id: "$wordImage", at: { $min: "$createdAt" } } },
+    { $sort: { at: 1 } },
+  ]);
+  return firsts.map(({ at }) => at);
+}
+
 export interface CheckSummary {
   answered: number;
   passed: number;

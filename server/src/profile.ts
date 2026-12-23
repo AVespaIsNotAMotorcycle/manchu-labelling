@@ -1,7 +1,6 @@
 import type { Types } from "mongoose";
 
-import { checkResults, summarizeChecks, type CheckResult } from "./checks.ts";
-import { Annotation } from "./models/labels.ts";
+import { checkResults, firstLabelTimes, summarizeChecks, type CheckResult } from "./checks.ts";
 
 type Id = Types.ObjectId;
 
@@ -15,13 +14,9 @@ export const FEEDBACK_DELAY = 25;
 export async function visibleCheckResults(user: Id): Promise<CheckResult[]> {
   const [results, firsts] = await Promise.all([
     checkResults({ users: [user] }),
-    Annotation.aggregate<{ at: Date }>([
-      { $match: { user } },
-      { $group: { _id: "$wordImage", at: { $min: "$createdAt" } } },
-      { $sort: { at: 1 } },
-    ]),
+    firstLabelTimes(user),
   ]);
-  const times = firsts.map(({ at }) => at.getTime());
+  const times = firsts.map((at) => at.getTime());
   /** How many images the user first labelled after a moment. */
   const labelledAfter = (at: Date) => {
     let low = 0;

@@ -2,6 +2,9 @@ import { abkaiToManchu } from "@manchu-labelling/script";
 
 import { CATEGORIES, type Category } from "./models/labels.ts";
 
+/** Far longer than any Manchu word, and short enough that comparing two readings is always quick. */
+export const MAX_ABKAI_LENGTH = 100;
+
 export interface ParsedText {
   abkai: string;
   manchu: string;
@@ -13,7 +16,7 @@ export interface ParsedText {
  */
 export function parseText(abkai: unknown): ParsedText | null | "invalid" {
   if (abkai === undefined || abkai === null || abkai === "") return null;
-  if (typeof abkai !== "string") return "invalid";
+  if (typeof abkai !== "string" || abkai.length > MAX_ABKAI_LENGTH) return "invalid";
   const { text, invalid } = abkaiToManchu(abkai);
   return invalid.length > 0 || text === "" ? "invalid" : { abkai, manchu: text };
 }

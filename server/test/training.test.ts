@@ -80,24 +80,47 @@ test("converts the dataset's spelling to Abkai", () => {
   assert.equal(datasetWordToAbkai("jurgan"), "jurgan");
 });
 
+test("the delay before losing qualification is steady for one check and varies between them", async () => {
+  const { lossDelay, LOSS_DELAY } = await import("../src/training.ts");
+  const { Types } = await import("mongoose");
+  const user = new Types.ObjectId();
+  const images = Array.from({ length: 200 }, () => new Types.ObjectId());
+  const delays = images.map((image) => lossDelay(user, image));
+  assert.deepEqual(images.map((image) => lossDelay(user, image)), delays);
+  assert.ok(Math.min(...delays) >= LOSS_DELAY.min && Math.max(...delays) <= LOSS_DELAY.max);
+  assert.ok(new Set(delays).size > 10);
+});
+
 test("qualification follows passes, resets, and runs of failed checks", async () => {
   const { replayQualification } = await import("../src/training.ts");
   const at = (minute: number) => new Date(2026, 0, 1, 0, minute);
   const fails = (from: number, count: number) =>
-    Array.from({ length: count }, (_, index) => ({ at: at(from + index), type: "check" as const, passed: false }));
+    Array.from({ length: count }, (_, index) => ({ at: at(from + index), type: "check" as const, passed: false, delay: 5 }));
+  const labels = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => ({ at: at(from + index), type: "label" as const }));
 
   assert.equal(replayQualification([]).qualified, false);
   assert.equal(replayQualification([{ at: at(0), type: "pass" }]).qualified, true);
 
-  const lost = replayQualification([{ at: at(0), type: "pass" }, ...fails(1, 5)]);
-  assert.deepEqual(lost, { qualified: false, since: at(5), lostToChecks: true });
+  // The loss waits for the delay, which the failed check's own label does not count towards.
+  const failing = [{ at: at(0), type: "pass" as const }, ...fails(1, 5), ...labels(1, 5)];
+  assert.equal(replayQualification([...failing, ...labels(6, 4)]).qualified, true);
+  const lost = replayQualification([...failing, ...labels(6, 5)]);
+  assert.deepEqual(lost, { qualified: false, since: at(10), lostToChecks: true });
+
+  // A check passed while waiting does not cancel the loss, but a reset replaces it.
+  const passed = { at: at(6), type: "check" as const, passed: true, delay: 5 };
+  assert.equal(replayQualification([...failing, passed, ...labels(6, 5)]).qualified, false);
+  const resetFirst = replayQualification([...failing, { at: at(7), type: "reset" }, ...labels(6, 5)]);
+  assert.equal(resetFirst.lostToChecks, false);
 
   // A pass in the middle breaks the run.
   const kept = replayQualification([
     { at: at(0), type: "pass" },
     ...fails(1, 4),
-    { at: at(5), type: "check", passed: true },
+    { at: at(5), type: "check", passed: true, delay: 5 },
     ...fails(6, 4),
+    ...labels(10, 30),
   ]);
   assert.equal(kept.qualified, true);
 
@@ -106,9 +129,11 @@ test("qualification follows passes, resets, and runs of failed checks", async ()
     ...fails(0, 5),
     { at: at(10), type: "pass" },
     ...fails(11, 5),
-    ...fails(16, 5),
+    ...labels(16, 5),
+    ...fails(21, 5),
     { at: at(30), type: "pass" },
     ...fails(31, 4),
+    ...labels(35, 30),
   ]);
   assert.equal(regained.qualified, true);
 

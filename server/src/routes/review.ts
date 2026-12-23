@@ -108,7 +108,7 @@ reviewRouter.post("/disputes/:id", async (request, response) => {
 
 /** Held-back images whose labelers agree, for a reviewer to confirm as hidden checks. */
 reviewRouter.get("/held-back", async (_request, response) => {
-  const agreements = await agreementsToReview();
+  const agreements = await agreementsToReview(currentUser(response)._id);
   const contexts = await imageContexts(currentUser(response)._id, agreements.map(({ wordImage }) => wordImage));
   response.json({
     items: agreements.map(({ wordImage, category, manchu, labelers }) => {
@@ -214,7 +214,7 @@ reviewRouter.get("/counts", async (_request, response) => {
   const [labels, disputes, heldBack] = await Promise.all([
     imagesForReview(currentUser(response)._id, Number.MAX_SAFE_INTEGER),
     Dispute.countDocuments({ resolution: { $exists: false } }),
-    agreementsToReview(Number.MAX_SAFE_INTEGER),
+    agreementsToReview(currentUser(response)._id, Number.MAX_SAFE_INTEGER),
   ]);
   response.json({ labels: labels.length, disputes, heldBack: heldBack.length });
 });
