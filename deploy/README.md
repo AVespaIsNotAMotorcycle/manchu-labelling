@@ -13,6 +13,8 @@ Nothing here has been deployed yet. These steps were tested by running the stack
 - A domain name pointing at the server.
 - An SMTP service for email, such as Postmark, Amazon SES, or your email provider's SMTP.
 - A Cloudflare R2 bucket and an API token that can write to it.
+- [`age`](https://github.com/FiloSottile/age), on the server and on your own computer, to encrypt
+  backups (`apt install age`).
 - **Fonts:** the images leave out `client/src/fonts/`, because those fonts are all rights reserved.
   Users get Noto Sans Mongolian, and can add font files of their own, which stay in their browser.
 
@@ -23,7 +25,12 @@ Nothing here has been deployed yet. These steps were tested by running the stack
    only 80 and 443.
 2. Clone the repository on the server, and copy `deploy/.env.example` to `deploy/.env`. Fill it in,
    making each secret with `openssl rand -base64 48`. Keep a copy of `.env` somewhere safe and
-   private: without `SECRETS_KEY`, two-factor logins stop working.
+   private: without `SECRETS_KEY`, two-factor logins stop working. Run `chmod 600 .env`, since it holds
+   every secret.
+
+   For `BACKUP_RECIPIENT`, run `age-keygen -o manchu-backup.key` on your own computer and copy the public
+   key it prints. Keep the key file somewhere safe and off the server. Nothing can restore the backups
+   without it.
 3. Start everything from the `deploy` folder:
 
    ```sh
@@ -63,8 +70,9 @@ would need a storage adapter in the API, which is not built yet.
 
 ## Backups
 
-`backup.sh` dumps the database to `backups/mongo-<time>.archive.gz` in the bucket and syncs the images
-to `storage/`. Run it nightly from cron:
+`backup.sh` dumps the database, encrypts it, and uploads it to `backups/mongo-<time>.archive.gz.age` in
+the bucket. It then syncs the images to `storage/`. The images are not encrypted by the script. The server only
+has the public key, so someone who breaks into it, or into the bucket, cannot read old backups. Run it nightly from cron:
 
 ```sh
 crontab -e
@@ -72,11 +80,13 @@ crontab -e
 ```
 
 Set a lifecycle rule on the bucket to delete old dumps, such as after 90 days, and try a restore now
-and then:
+and then. Decrypt the file on your own computer, so that the private key never goes to the server, and
+send the result over SSH:
 
 ```sh
 aws s3 cp s3://<bucket>/backups/<file> - --endpoint-url https://<account>.r2.cloudflarestorage.com |
-  docker compose exec -T mongo sh -c 'mongorestore --username root --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop'
+  age --decrypt --identity manchu-backup.key |
+  ssh server 'cd /path/to/manchu-labelling/deploy && docker compose exec -T mongo bash -c '"'"'mongorestore --config <(printf "password: \"%s\"\n" "$MONGO_INITDB_ROOT_PASSWORD") --username root --authenticationDatabase admin --archive --gzip --drop'"'"
 ```
 
 ## Updating
