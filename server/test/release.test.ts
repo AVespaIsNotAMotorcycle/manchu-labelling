@@ -15,7 +15,7 @@ import { Annotation, KnownLabel } from "../src/models/labels.ts";
 import { Release } from "../src/models/releases.ts";
 import { Page, Volume } from "../src/models/sources.ts";
 import { User } from "../src/models/users.ts";
-import { annotatorId, exportRelease } from "../src/release.ts";
+import { annotatorId, exportRelease, plainMarkdown } from "../src/release.ts";
 import { setVolume } from "../src/scripts/set-volume.ts";
 
 const SECRET = "a-test-secret-that-is-long-enough-to-use";
@@ -132,6 +132,15 @@ test("a release needs cleared volumes with splits, and does not mix in noncommer
   await assert.rejects(run(), /separate package/);
   await Volume.updateMany({}, { "rights.status": "unreviewed" });
   await assert.rejects(run(), /No volumes/);
+});
+
+test("credited names cannot add links or formatting to a release", () => {
+  assert.equal(plainMarkdown("J. R. O'Neil-Smith (Čen)"), "J. R. O'Neil-Smith (Čen)");
+  assert.equal(plainMarkdown("[free](https://x.example)"), "\\[free\\](https\\://x.example)");
+  assert.equal(plainMarkdown("www.x.example"), "www\\.x.example");
+  assert.equal(plainMarkdown("a@x.example **b** <i>"), "a\\@x.example \\*\\*b\\*\\* \\<i\\>");
+  assert.equal(plainMarkdown("# Title"), "\\# Title");
+  assert.equal(plainMarkdown("1. One"), "1\\. One");
 });
 
 test("exports settled words and every label, and leaves out checks, held-back, and unlabelled words", async () => {

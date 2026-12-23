@@ -62,6 +62,19 @@ async function listFiles(directory: string): Promise<string[]> {
     .sort();
 }
 
+/**
+ * Escapes a name so that it shows as typed in a Markdown list, and cannot add links, formatting, or
+ * headings to a published file.
+ */
+export function plainMarkdown(name: string): string {
+  return name
+    .replace(/[\\`*_[\]<>~|&@]/g, "\\$&")
+    .replace(/:(?=\/\/)/g, "\\:")
+    .replace(/\b(www)\./gi, "$1\\.")
+    .replace(/^[#+=-]/, "\\$&")
+    .replace(/^(\d+)([.)])/, "$1\\$2");
+}
+
 /** The most common non-empty value, or the fallback. Ties go to the fallback if it is among them. */
 function majority(values: readonly (string | null | undefined)[], fallback: string): string {
   const counts = new Map<string, number>();
@@ -335,7 +348,7 @@ export async function exportRelease(options: ReleaseOptions) {
   await writeFile(join(outDir, "LICENSE.md"), licenseText(card));
   await writeFile(
     join(outDir, "CONTRIBUTORS.md"),
-    `# Contributors\n\nThese people labelled words in this release and asked to be credited by name. Names are listed\nalphabetically and are not linked to annotator IDs.\n\n${names.map((name) => `- ${name}`).join("\n")}${names.length ? "\n" : "No contributors have asked to be named yet.\n"}`,
+    `# Contributors\n\nThese people labelled words in this release and asked to be credited by name. Names are listed\nalphabetically and are not linked to annotator IDs.\n\n${names.map((name) => `- ${plainMarkdown(name)}`).join("\n")}${names.length ? "\n" : "No contributors have asked to be named yet.\n"}`,
   );
 
   const files = await listFiles(outDir);
