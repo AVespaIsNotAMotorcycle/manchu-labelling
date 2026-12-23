@@ -8,8 +8,11 @@ repository's Security tab, not in a public issue.
 ## How accounts work
 
 - **Registration is by invite only.** Admins make links that work once, for 14 days, and can be tied to
-  one email address. Only a hash of each link is stored.
-- **Email must be confirmed** before an account can log in. Links in emails last 48 hours (confirmation)
+  one email address. Only a hash of each link is stored. An invite is used up even if the email already has
+  an account, so it cannot be used to test which emails do.
+- **Email must be confirmed** before an account can log in, with the link from the email and the password
+  chosen when registering. Someone who registers another person's address cannot get in when that person
+  opens the link. Links in emails last 48 hours (confirmation)
   or 1 hour (password reset), work once, and are stored as hashes.
 - **Passwords** need at least 12 characters with upper- and lower-case letters, a number, and a symbol,
   and are checked against Have I Been Pwned's breached passwords. Only the first 5 characters of the
@@ -17,8 +20,8 @@ repository's Security tab, not in a public issue.
   At most two hashes run at once and 40 wait, so a burst of logins cannot starve the server. One network
   (an IPv4 address or an IPv6 /48) can hold at most 4 of those places, so it cannot keep others out.
 - **Sessions** are stored in MongoDB, with `HttpOnly`, `SameSite=Lax`, and, in production, `Secure`
-  cookies that last 7 days. The session ID changes at every login. Changing or resetting a password, or
-  deleting the account, ends every session that logged in before it.
+  cookies that last 7 days. The session ID changes at every login. Changing or resetting a password,
+  turning two-factor authentication on or off, or deleting the account, ends every session that logged in before it.
 - **Two-factor authentication** uses authenticator-app codes (TOTP). Secrets are encrypted with
   AES-256-GCM under `SECRETS_KEY`, each code works once, and there are 10 single-use recovery codes,
   stored as hashes. Reviewers and admins cannot use their tools without it in production.

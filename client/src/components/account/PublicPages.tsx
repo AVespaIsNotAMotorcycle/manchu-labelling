@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { forgotPassword, register, resetPassword, verifyEmail } from "../../api.ts";
 import { navigate } from "../../navigation.ts";
+import { PasswordInput } from "../PasswordInput.tsx";
 import { isAcceptable, NewPasswordField } from "./PasswordField.tsx";
 
 function BackToLogIn() {
@@ -33,7 +34,7 @@ export function Register({ invite }: { invite: string }) {
     return (
       <section className="card">
         <h1>Check your email</h1>
-        <p>We have sent a link to {email}. Open it to confirm your address, and then you can log in.</p>
+        <p>We have sent a link to {email}. Open it and enter your password to confirm your address, and then you can log in.</p>
         <BackToLogIn />
       </section>
     );
@@ -56,25 +57,41 @@ export function Register({ invite }: { invite: string }) {
   );
 }
 
+/** Asks for the password too, so that a link only confirms an account for the person who registered it. */
 export function VerifyEmail({ token }: { token: string }) {
-  const [state, setState] = useState<"working" | "done" | string>("working");
-  // A link works once, so it must only be sent once, even when React runs effects twice in development.
-  const sent = useRef(false);
-  useEffect(() => {
-    if (sent.current) return;
-    sent.current = true;
-    verifyEmail(token)
-      .then(() => setState("done"))
-      .catch((failure: Error) => setState(failure.message));
-  }, [token]);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    try {
+      await verifyEmail(token, password);
+      setDone(true);
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  }
+
   return (
-    <section className="card">
+    <form className="card" onSubmit={submit}>
       <h1>Confirm your email</h1>
-      {state === "working" && <p className="status">Confirming…</p>}
-      {state === "done" && <p>Thank you. Your email is confirmed, and you can log in now.</p>}
-      {state !== "working" && state !== "done" && <p role="alert">{state}</p>}
+      {done ? (
+        <p role="status">Thank you. Your email is confirmed, and you can log in now.</p>
+      ) : (
+        <>
+          <p>Enter the password you chose when you registered.</p>
+          <PasswordInput label="Password" autoComplete="current-password" value={password} onChange={setPassword} />
+          {error && <p role="alert">{error}</p>}
+          <button type="submit">Confirm my email</button>
+          <button type="button" className="link" onClick={() => navigate("/forgot-password")}>
+            Forgot your password?
+          </button>
+        </>
+      )}
       <BackToLogIn />
-    </section>
+    </form>
   );
 }
 

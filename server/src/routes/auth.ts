@@ -235,7 +235,7 @@ export function createAuthRouter(options: AuthOptions): Router {
   });
 
   authRouter.post("/verify-email", accountActions, async (request, response) => {
-    await attempt(response, () => verifyEmail(request.body?.token));
+    await attempt(response, () => verifyEmail(request.body?.token, request.body?.password));
   });
 
   authRouter.post("/resend-verification", emailsByAddress, emailsByAccount, async (request, response) => {
@@ -314,6 +314,7 @@ export function createAuthRouter(options: AuthOptions): Router {
         $set: {
           "twoFactor.secret": pending,
           "twoFactor.enabledAt": new Date(),
+          otherSessionsEndedAt: new Date(),
           "twoFactor.lastStep": step,
           "twoFactor.recoveryCodes": recoveryCodes.map((recovery) => hashToken(normalizeRecoveryCode(recovery))),
         },
@@ -321,6 +322,8 @@ export function createAuthRouter(options: AuthOptions): Router {
       },
     );
     alert("two_factor.enabled", { user: String(user._id) });
+    // Other sessions logged in without a code, so they end. This one carries on with a new ID.
+    await startSession(request, user);
     response.json({ recoveryCodes });
   });
 
@@ -331,8 +334,9 @@ export function createAuthRouter(options: AuthOptions): Router {
       response.status(400).json({ error: "Your password or code is not right" });
       return;
     }
-    await User.updateOne({ _id: user._id }, { $unset: { twoFactor: "" } });
+    await User.updateOne({ _id: user._id }, { $unset: { twoFactor: "" }, $set: { otherSessionsEndedAt: new Date() } });
     alert("two_factor.disabled", { user: String(user._id) });
+    await startSession(request, user);
     response.status(204).end();
   });
 

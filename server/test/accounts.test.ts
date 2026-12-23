@@ -121,8 +121,13 @@ test("an invite registers one account, which must confirm its email before loggi
 
   assert.equal(sent.at(-1)?.to, "new@example.com");
   const token = linkToken("verify-email");
-  assert.equal((await visitor.request("/api/auth/verify-email", { token })).status, 204);
-  assert.equal((await visitor.request("/api/auth/verify-email", { token })).status, 400);
+  // The link alone is not enough, and a wrong password does not use it up.
+  const verify = (body: object) => visitor.request("/api/auth/verify-email", { token, ...body });
+  assert.equal((await verify({})).status, 400);
+  assert.equal((await verify({ password: NEW_PASSWORD })).status, 400);
+  assert.equal((await visitor.login("new@example.com")).status, 403);
+  assert.equal((await verify({ password: PASSWORD })).status, 204);
+  assert.equal((await verify({ password: PASSWORD })).status, 400);
   assert.equal((await visitor.login("new@example.com")).status, 200);
 
   const invites = (await (await admin.request("/api/admin/invites")).json()).items;
@@ -141,8 +146,10 @@ test("an invite can be tied to an email, and registering an existing email tells
   assert.equal(response.status, 202);
   assert.equal(await User.countDocuments(), 1);
   assert.match(sent.at(-1)?.subject ?? "", /tried to register/);
-  // The invite is still unused.
-  assert.equal((await Invite.findOne({ email: { $exists: false } }).orFail()).usedAt, undefined);
+  // The invite is used up, as it would be for a new email, so trying it again reveals nothing.
+  assert.ok((await Invite.findOne({ email: { $exists: false } }).orFail()).usedAt);
+  const again = await visitor.request("/api/auth/register", { invite: open, email: "free@example.com", password: PASSWORD });
+  assert.equal(again.status, 400);
 
   const expired = (await createInvite({ days: -1 })).token;
   assert.equal((await visitor.request("/api/auth/register", { invite: expired, email: "y@example.com", password: PASSWORD })).status, 400);
@@ -207,11 +214,15 @@ test("two-factor codes are needed after the password, and each code or recovery 
   assert.match(uri, /^otpauth:\/\/totp\/Manchu%20Labelling%3Aperson%40example\.com\?secret=/);
   assert.equal((await client.request("/api/auth/two-factor/enable", { code: "000000" })).status, 400);
 
+  const elsewhere = new Client();
+  await elsewhere.login("person@example.com");
   const now = stepAt(Date.now());
   const enabled = await client.request("/api/auth/two-factor/enable", { code: codeAt(secret, now) });
   assert.equal(enabled.status, 200);
   const { recoveryCodes } = await enabled.json();
   assert.equal(recoveryCodes.length, 10);
+  // Sessions that logged in without a code end, and this one carries on.
+  assert.equal((await elsewhere.request("/api/auth/me")).status, 401);
   assert.equal((await (await client.request("/api/auth/me")).json()).twoFactor, true);
   const stored = await User.findOne({ email: "person@example.com" }).select("+twoFactor").lean();
   assert.ok(!JSON.stringify(stored).includes(secret));
@@ -237,6 +248,8 @@ test("two-factor codes are needed after the password, and each code or recovery 
   assert.equal((await client.request("/api/auth/two-factor/disable", { password: PASSWORD, code: "000000" })).status, 400);
   const disable = await client.request("/api/auth/two-factor/disable", { password: PASSWORD, code: recoveryCodes[1] });
   assert.equal(disable.status, 204);
+  assert.equal((await client.request("/api/auth/me")).status, 200);
+  assert.equal((await visitor.request("/api/auth/me")).status, 401);
   assert.equal((await new Client().login("person@example.com")).status, 200);
 });
 

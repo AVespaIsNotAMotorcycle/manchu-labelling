@@ -251,7 +251,8 @@ const post = <T = void>(path: string, body: object) => request<T>(path, { method
 
 export const register = (invite: string, email: string, password: string) =>
   post("/api/auth/register", { invite, email, password });
-export const verifyEmail = (token: string) => post("/api/auth/verify-email", { token });
+export const verifyEmail = (token: string, password: string) =>
+  post("/api/auth/verify-email", { token, password });
 export const resendVerification = (email: string) => post("/api/auth/resend-verification", { email });
 export const forgotPassword = (email: string) => post("/api/auth/forgot-password", { email });
 export const resetPassword = (token: string, password: string) =>

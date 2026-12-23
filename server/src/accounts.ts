@@ -4,7 +4,7 @@ import type { Types } from "mongoose";
 
 import type { Mailer } from "./mail.ts";
 import { EmailToken, Invite, User, type Role } from "./models/users.ts";
-import { hashPassword } from "./passwords.ts";
+import { hashPassword, verifyPassword } from "./passwords.ts";
 import { hashToken, newToken } from "./tokens.ts";
 
 type Id = Types.ObjectId;
@@ -65,7 +65,7 @@ async function sendLink(
     sendInBackground(mailer, {
       to: user.email,
       subject: "Confirm your email for Manchu Labelling",
-      text: `Please confirm your email address by opening this link within ${VERIFY_HOURS} hours:\n\n${appUrl}/verify-email?token=${token}\n\nIf you did not register, you can ignore this email.`,
+      text: `Please confirm your email address by opening this link within ${VERIFY_HOURS} hours and entering the password you chose:\n\n${appUrl}/verify-email?token=${token}\n\nIf you did not register, you can ignore this email.`,
     });
   } else {
     sendInBackground(mailer, {
@@ -78,8 +78,8 @@ async function sendLink(
 
 /**
  * Registers a user with an invite. The account cannot log in until its email is confirmed. If the email
- * already has an account, nothing is created and the owner of that email is told instead, so the
- * response never reveals who has an account.
+ * already has an account, nothing is created and the owner of that email is told instead. The invite is
+ * used up either way, since an invite that still worked would show that the email has an account.
  */
 export async function register(options: {
   invite: unknown;
@@ -104,6 +104,12 @@ export async function register(options: {
   }
   const passwordHash = await hashPassword(options.password);
 
+  const claimed = await Invite.updateOne(
+    { _id: invite._id, usedAt: { $exists: false } },
+    { $set: { usedAt: new Date() } },
+  );
+  if (claimed.modifiedCount !== 1) throw new AccountError("This invite link has already been used");
+
   const existing = await User.findOne({ email });
   if (existing) {
     sendInBackground(options.mailer, {
@@ -114,11 +120,6 @@ export async function register(options: {
     return;
   }
 
-  const claimed = await Invite.updateOne(
-    { _id: invite._id, usedAt: { $exists: false } },
-    { $set: { usedAt: new Date() } },
-  );
-  if (claimed.modifiedCount !== 1) throw new AccountError("This invite link has already been used");
   const user = await User.create({ email, passwordHash, role: invite.role, pendingVerification: true });
   await Invite.updateOne({ _id: invite._id }, { usedBy: user._id });
   await sendLink(options.mailer, user, "verify", options.appUrl);
@@ -133,9 +134,29 @@ async function useToken(token: unknown, purpose: "verify" | "reset") {
   );
 }
 
-export async function verifyEmail(token: unknown): Promise<void> {
+/**
+ * Confirms an email from its link and the password chosen when registering. The link shows that the user
+ * reads the email, and the password shows that they are the one who registered. Without it, someone could
+ * register another person's address with a password of their own and wait for them to click the link.
+ */
+export async function verifyEmail(token: unknown, password: unknown): Promise<void> {
+  const expired = "This link has expired or been used. Log in to get a new one.";
+  if (typeof token !== "string" || !token) throw new AccountError(expired);
+  const pending = await EmailToken.findOne({
+    tokenHash: hashToken(token),
+    purpose: "verify",
+    usedAt: { $exists: false },
+    expiresAt: { $gt: new Date() },
+  });
+  const user = pending && (await User.findById(pending.user).select("+passwordHash"));
+  if (!user) throw new AccountError(expired);
+  if (typeof password !== "string" || !(await verifyPassword(password, user.passwordHash))) {
+    throw new AccountError(
+      "That is not the password this account was registered with. If you did not choose it, or forgot it, reset your password instead.",
+    );
+  }
   const record = await useToken(token, "verify");
-  if (!record) throw new AccountError("This link has expired or been used. Log in to get a new one.");
+  if (!record) throw new AccountError(expired);
   await User.updateOne({ _id: record.user }, { $unset: { pendingVerification: "" } });
 }
 

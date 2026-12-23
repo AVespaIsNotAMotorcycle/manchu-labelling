@@ -27,13 +27,13 @@ export function currentUser(response: Response): UserRecord {
 export const hasTwoFactor = (user: UserRecord) => Boolean(user.twoFactor?.enabledAt);
 
 /**
- * Loads the logged-in user. A session ends if the account was deleted, or if its password changed after
- * the session logged in, so that a reset signs out everyone who had the old password.
+ * Loads the logged-in user. A session ends if the account was deleted, or if its password or two-factor
+ * setting changed after the session logged in, so that a reset signs out everyone who had the old password.
  */
 export async function requireUser(request: Request, response: Response, next: NextFunction) {
   const user = await loadUser(request.session.userId);
-  const changed = user?.passwordChangedAt?.getTime();
-  const stale = changed !== undefined && (request.session.authenticatedAt ?? 0) < changed;
+  const changed = Math.max(user?.passwordChangedAt?.getTime() ?? 0, user?.otherSessionsEndedAt?.getTime() ?? 0);
+  const stale = (request.session.authenticatedAt ?? 0) < changed;
   if (!user || user.deletedAt || stale) {
     if (user) await new Promise<void>((resolve) => request.session.destroy(() => resolve()));
     response.status(401).json({ error: "Please log in" });

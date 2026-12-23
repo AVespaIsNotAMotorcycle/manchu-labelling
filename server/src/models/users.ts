@@ -17,6 +17,8 @@ const userSchema = new Schema(
     pendingVerification: Boolean,
     /** Sessions that logged in before this are signed out. */
     passwordChangedAt: Date,
+    /** Also signs out earlier sessions. Set when two-factor authentication is turned on or off. */
+    otherSessionsEndedAt: Date,
     /** Set when the account is deleted. Its email, password, and name are gone, and its labels stay. */
     deletedAt: Date,
     /** Two-factor authentication. Secrets are encrypted, and recovery codes are hashed. */
