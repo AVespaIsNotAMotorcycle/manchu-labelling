@@ -15,7 +15,7 @@ import { alert } from "../alerts.ts";
 import { currentUser, hasTwoFactor, requireUser, type UserRecord } from "../auth.ts";
 import type { Mailer } from "../mail.ts";
 import { User } from "../models/users.ts";
-import { DECOY_HASH, hashPassword, PasswordRejected, verifyPassword } from "../passwords.ts";
+import { DECOY_HASH, hashingFor, hashPassword, PasswordRejected, verifyPassword } from "../passwords.ts";
 import { decryptSecret, encryptSecret, hashToken } from "../tokens.ts";
 import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, verifyTotp } from "../totp.ts";
 
@@ -23,6 +23,8 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const ACCOUNT_WINDOW_MS = 60 * 60 * 1000;
 /** How long a user has to give a two-factor code after their password. */
 const PENDING_LOGIN_MS = 5 * 60 * 1000;
+/** One customer can hold a whole IPv6 /48, so its addresses share one place in the hashing queue. */
+const NETWORK_PREFIX = 48;
 const TOO_MANY = "Too many attempts. Please try again later.";
 
 export interface AuthOptions {
@@ -56,14 +58,24 @@ export function createAuthRouter(options: AuthOptions): Router {
       ...(settings.key ? { keyGenerator: settings.key } : {}),
       store: options.rateLimitStore?.(name),
       handler: (request, response, _next, limitOptions) => {
-        alert(`${name}.limited`, {
-          address: request.ip,
-          ...(request.body?.email ? { email: normalizeEmail(request.body.email) } : {}),
-        });
+        // One alert when the limit is reached, not one for every request after it.
+        const used = (request as Request & { rateLimit?: { used: number } }).rateLimit?.used;
+        if (used === undefined || used === settings.limit + 1) {
+          alert(`${name}.limited`, {
+            address: request.ip,
+            ...(request.body?.email ? { email: normalizeEmail(request.body.email) } : {}),
+          });
+        }
         response.status(limitOptions.statusCode).json({ error: TOO_MANY });
       },
     });
   }
+
+  // Password hashing has a short queue. Each network only gets a small share of it, so that one of them
+  // cannot fill it and keep everyone else out.
+  authRouter.use((request, _response, next) => {
+    hashingFor(ipKeyGenerator(request.ip ?? "", NETWORK_PREFIX), next);
+  });
 
   const byAddress = limiter("login-address", { windowMs: LOGIN_WINDOW_MS, limit: options.loginAttempts });
   /** For other account actions that check a password or a token, so they cannot be used to guess. */

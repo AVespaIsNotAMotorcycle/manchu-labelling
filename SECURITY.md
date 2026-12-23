@@ -14,7 +14,8 @@ repository's Security tab, not in a public issue.
 - **Passwords** need at least 12 characters with upper- and lower-case letters, a number, and a symbol,
   and are checked against Have I Been Pwned's breached passwords. Only the first 5 characters of the
   password's SHA-1 hash are sent, with padding. They are hashed with scrypt (N = 2^17, r = 8, p = 1).
-  At most two hashes run at once, and a short queue waits, so a burst of logins cannot starve the server.
+  At most two hashes run at once and 40 wait, so a burst of logins cannot starve the server. One network
+  (an IPv4 address or an IPv6 /48) can hold at most 4 of those places, so it cannot keep others out.
 - **Sessions** are stored in MongoDB, with `HttpOnly`, `SameSite=Lax`, and, in production, `Secure`
   cookies that last 7 days. The session ID changes at every login. Changing or resetting a password, or
   deleting the account, ends every session that logged in before it.
@@ -23,7 +24,8 @@ repository's Security tab, not in a public issue.
   stored as hashes. Reviewers and admins cannot use their tools without it in production.
 - **Rate limits**, kept in MongoDB: 10 login attempts per address in 15 minutes, 10 failed logins per
   account an hour from any address, 10 two-factor guesses per account an hour, and limits on emails per
-  address and per account. Reaching a limit raises an alert.
+  address and per account. Reaching a limit raises one alert, and at most 5 emails an hour are sent for
+  each kind of alert, so that a flood cannot use up the mail provider's quota. Every alert is logged.
 - **Responses never reveal whether an account exists.** Unknown emails are checked against a decoy
   hash so that logins take the same time, and the routes that send email answer the same way and send
   in the background.

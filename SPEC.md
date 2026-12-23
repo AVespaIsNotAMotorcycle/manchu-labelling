@@ -441,7 +441,7 @@ labels under the pseudonymous ID, since they are already licensed CC BY 4.0.
 - ~~Rate limit counts that survive a server restart, kept in MongoDB rather than in memory~~ Done, in
   `rateLimits`, which MongoDB clears as windows end.
 - ~~A limit on concurrent password hashing, so that a burst of logins cannot delay other requests~~
-  Done: two hashes run at once, 20 more wait, and the rest get a 503.
+  Done: two hashes run at once, 40 more wait, and the rest get a 503. One network can hold at most 4 places.
 - ~~MongoDB authentication and a private network in production~~ Done in `deploy/`: MongoDB is only on
   an internal Docker network, and the API logs in as a user that can only use the app's database.
 - ~~A check of new passwords against known breaches~~ Done, in the one function every new password

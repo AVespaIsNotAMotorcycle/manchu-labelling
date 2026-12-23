@@ -1165,10 +1165,28 @@ test("refuses changes from other sites and bodies that are not JSON, and sets se
 
 test("turns away logins when too many passwords are being checked at once", async () => {
   const { verifyPassword, HashingBusyError } = await import("../src/passwords.ts");
-  const results = await Promise.allSettled(Array.from({ length: 25 }, () => verifyPassword("x", passwordHash)));
+  const results = await Promise.allSettled(Array.from({ length: 45 }, () => verifyPassword("x", passwordHash)));
   const busy = results.filter((result) => result.status === "rejected");
   assert.equal(busy.length, 3);
   assert.ok(busy.every((result) => (result as PromiseRejectedResult).reason instanceof HashingBusyError));
+});
+
+test("one network cannot fill the password queue and keep others out", async () => {
+  const { verifyPassword, hashingFor, HashingBusyError, MAX_HASHES_PER_NETWORK } = await import("../src/passwords.ts");
+  const from = (network: string) =>
+    new Promise<boolean>((resolve, reject) =>
+      hashingFor(network, () => {
+        verifyPassword("x", passwordHash).then(resolve, reject);
+      }),
+    );
+  const flood = Array.from({ length: 30 }, () => from("2001:db8::/48"));
+  const [other, ...results] = await Promise.allSettled([from("192.0.2.1"), ...flood]);
+  assert.equal(other?.status, "fulfilled");
+  const busy = results.filter((result) => result.status === "rejected");
+  assert.equal(busy.length, 30 - MAX_HASHES_PER_NETWORK);
+  assert.ok(busy.every((result) => (result as PromiseRejectedResult).reason instanceof HashingBusyError));
+  // Finished hashes give their places back.
+  assert.equal(await from("2001:db8::/48"), false);
 });
 
 test("login limits are kept in MongoDB, and also count failures per account from any address", async (context) => {
@@ -1204,6 +1222,9 @@ test("login limits are kept in MongoDB, and also count failures per account from
   assert.ok(record && record.resetAt > new Date());
   const warnings = (console.warn as unknown as { mock: { calls: { arguments: string[] }[] } }).mock.calls;
   assert.match(warnings[0]?.arguments[0] ?? "", /"event":"login-account.limited"/);
+  // Later requests over the same limit raise no more alerts.
+  for (let count = 0; count < 3; count += 1) assert.equal((await attempt("person@example.com")).status, 429);
+  assert.equal(warnings.length, 1);
 });
 
 test("a rate limit window starts again once it ends", async () => {

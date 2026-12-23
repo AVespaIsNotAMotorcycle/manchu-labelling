@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
 import { passwordProblems } from "@manchu-labelling/passwords";
@@ -14,7 +15,9 @@ const MAX_MEMORY = 256 * 1024 * 1024;
  * Beyond that, requests are turned away rather than delaying everything else on the server.
  */
 const MAX_CONCURRENT_HASHES = 2;
-const MAX_WAITING_HASHES = 20;
+const MAX_WAITING_HASHES = 40;
+/** Hashes running or waiting for one network. A person only ever needs one at a time. */
+export const MAX_HASHES_PER_NETWORK = 4;
 
 export class HashingBusyError extends Error {
   constructor() {
@@ -24,8 +27,28 @@ export class HashingBusyError extends Error {
 
 let running = 0;
 const waiting: (() => void)[] = [];
+const perNetwork = new Map<string, number>();
+const network = new AsyncLocalStorage<string>();
+
+/** Runs a request so that any password it hashes counts towards its network's share of the queue. */
+export const hashingFor = (key: string, run: () => void): void => network.run(key, run);
 
 async function withHashSlot<T>(work: () => Promise<T>): Promise<T> {
+  const key = network.getStore();
+  if (key === undefined) return queueHash(work);
+  const held = perNetwork.get(key) ?? 0;
+  if (held >= MAX_HASHES_PER_NETWORK) throw new HashingBusyError();
+  perNetwork.set(key, held + 1);
+  try {
+    return await queueHash(work);
+  } finally {
+    const left = (perNetwork.get(key) ?? 1) - 1;
+    if (left > 0) perNetwork.set(key, left);
+    else perNetwork.delete(key);
+  }
+}
+
+async function queueHash<T>(work: () => Promise<T>): Promise<T> {
   if (running < MAX_CONCURRENT_HASHES) {
     running += 1;
   } else {
