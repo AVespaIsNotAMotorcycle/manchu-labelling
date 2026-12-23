@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { DEVELOPMENT_FILES } from "./development-fonts.ts";
+
 /**
  * Manchu fonts. Noto Sans Mongolian is bundled. The Abkai and XM fonts are all rights reserved, so the
  * app does not hand them out. Instead, each user can add font files they have themselves, such as the
@@ -7,13 +9,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
  * are never sent to the server, so nobody else can use them.
  *
  * In development only, any fonts in `client/src/fonts/` are offered too. That folder is not in git, and
- * the production images leave it out.
+ * every build leaves it out (see vite.config.ts).
  */
-const DEVELOPMENT_FILES = import.meta.glob<string>("./fonts/*.ttf", {
-  eager: true,
-  query: "?url",
-  import: "default",
-});
 
 export const FONT_SOURCE_URL = "https://www.manchustudiesgroup.org/typing-manchu/";
 
