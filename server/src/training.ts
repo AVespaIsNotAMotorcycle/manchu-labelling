@@ -104,7 +104,7 @@ export const FAILED_CHECKS_TO_LOSE = 5;
  * Losing qualification waits for this many more labels after the last failed check. Losing it at once
  * would show the user that the image they had just labelled was a check.
  */
-export const LOSS_DELAY = { min: 5, max: 25 };
+export const LOSS_DELAY = { min: 5, max: 10 };
 
 /**
  * How many labels a loss waits for after a given failed check. It is worked out from a secret rather than

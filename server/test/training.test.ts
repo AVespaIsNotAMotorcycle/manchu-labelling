@@ -88,7 +88,7 @@ test("the delay before losing qualification is steady for one check and varies b
   const delays = images.map((image) => lossDelay(user, image));
   assert.deepEqual(images.map((image) => lossDelay(user, image)), delays);
   assert.ok(Math.min(...delays) >= LOSS_DELAY.min && Math.max(...delays) <= LOSS_DELAY.max);
-  assert.ok(new Set(delays).size > 10);
+  assert.equal(new Set(delays).size, LOSS_DELAY.max - LOSS_DELAY.min + 1);
 });
 
 test("qualification follows passes, resets, and runs of failed checks", async () => {

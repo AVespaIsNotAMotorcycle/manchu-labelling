@@ -94,7 +94,8 @@ review is still recommended before a wide launch. Found and fixed during the rev
 Known risks that remain:
 
 - **Checks can still be matched by their picture.** Two users given the same check see the same image, so
-  a group that shares pictures and answers could recognise checks, though not by ID or address.
+  a group that shares pictures and answers could recognise checks, though not by ID or address. Retiring checks after they appear on a few Progress pages
+  would limit this. The owner decided on 2026-12-23 not to do so yet.
 - **Lockout.** Anyone who knows a user's email can fail 10 logins and lock that account for up to an
   hour. Alerts make this visible. A per-account limit is the usual trade-off against guessing.
 - **Stolen sessions** last up to 7 days unless the user changes their password.

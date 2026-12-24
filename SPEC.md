@@ -348,7 +348,7 @@ qualification for that script class and must pass the quiz again before labellin
 - If a dispute overturns a known label, the run of failures is recalculated, and qualification is
   restored if that label caused the loss.
 - The message to the user is general. It does not say which images were checks.
-- **[Proposed]** The loss takes effect after 5 to 25 more labels, not at once, so that it does not show
+- Decided on 2026-12-23: the loss takes effect after 5 to 10 more labels, not at once, so that it does not show
   which image was the failed check. The number is worked out from a server secret for each user and
   check, so it is the same each time history is replayed and a user cannot count back. Labels made while
   waiting are kept, and trust decides whether they count.
@@ -373,6 +373,9 @@ qualification for that script class and must pass the quiz again before labellin
 - Users can also dispute a quiz answer from the feedback after answering. A reviewer can uphold it, or
   withdraw the quiz image so that it is not shown again. Quiz images are not corrected in place. Approved
   by the owner on 2026-11-16.
+
+Decided on 2026-12-23: checks are not retired for having appeared on Progress pages. Users could still
+recognise a shared check by its picture, so this may become necessary later.
 
 ### Check images and public releases
 
