@@ -48,7 +48,7 @@ export function Login({ onLogIn }: { onLogIn: (account: Account) => void }) {
         <p>Please open the link we emailed to {email} to confirm your address, then log in again.</p>
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error}</p>}
-        <button type="button" onClick={resend}>
+        <button type="button" className="primary" onClick={resend}>
           Send the link again
         </button>
         <button type="button" className="link" onClick={() => setStep("password")}>

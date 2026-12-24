@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getLabelled, type LabelledImage } from "../api.ts";
 import { AnswerText } from "./AnswerText.tsx";
-import { PageImage } from "./PageView.tsx";
+import { PageViewer } from "./PageView.tsx";
 
 const STATUSES: [string, string][] = [
   ["", "All"],
@@ -67,7 +67,7 @@ function LabelledRow({ item }: { item: LabelledImage }) {
         <button type="button" className="link" onClick={() => setShowPage(!showPage)}>
           {showPage ? "Hide page" : "Show page"}
         </button>
-        {showPage && <PageImage context={item.context} />}
+        {showPage && <PageViewer context={item.context} />}
       </div>
     </li>
   );

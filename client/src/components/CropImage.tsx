@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 const SCALE = 3;
-const MAX_WIDTH = 384;
-const MAX_HEIGHT = 640;
+const MAX_WIDTH = 240;
+const MAX_HEIGHT = 500;
 const STORAGE_KEY = "crop-view";
 
 export interface CropView {
@@ -72,13 +72,17 @@ export function CropViewControls({ view, onChange }: { view: CropView; onChange:
   const changed = view.zoom !== 1 || view.contrast !== 1 || view.brightness !== 1;
   return (
     <div className="crop-controls" role="group" aria-label="Image view">
-      <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
-        −
-      </button>
-      <span aria-live="polite">{Math.round(view.zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.25)}>
-        +
-      </button>
+      <span className="zoom">
+        <button type="button" className="square" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
+          −
+        </button>
+        <span className="zoom-level" aria-live="polite">
+          {Math.round(view.zoom * 100)}%
+        </span>
+        <button type="button" className="square" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.25)}>
+          +
+        </button>
+      </span>
       <label>
         Contrast
         <input

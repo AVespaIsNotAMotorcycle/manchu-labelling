@@ -28,7 +28,6 @@ export function PasswordInput(props: {
         />
         <button
           type="button"
-          className="secondary"
           aria-pressed={shown}
           aria-label={shown ? "Hide password" : "Show password"}
           onClick={() => setShown(!shown)}

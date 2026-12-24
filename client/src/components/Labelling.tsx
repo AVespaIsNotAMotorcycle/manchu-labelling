@@ -1,5 +1,5 @@
 import { abkaiToManchu } from "@manchu-labelling/script";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   ApiError,
@@ -15,8 +15,10 @@ import {
 import { AbkaiField } from "./AbkaiField.tsx";
 import { CategoryField } from "./CategoryField.tsx";
 import { CropImage, CropViewControls, useCropView, type CropView } from "./CropImage.tsx";
-import { ManchuText } from "./ManchuText.tsx";
-import { PageView } from "./PageView.tsx";
+import { Frame, Sheet } from "./Frame.tsx";
+import { PageViewer, usePageContext } from "./PageView.tsx";
+import { Reading } from "./Reading.tsx";
+import { Reference } from "./Reference.tsx";
 
 const PRODUCTION = [
   ["manuscript", "Manuscript"],
@@ -67,6 +69,8 @@ function LabelForm(props: {
   onCancel?: () => void;
   view: CropView;
   onViewChange: (view: CropView) => void;
+  /** Shown under the form, such as the link to change the last answer. */
+  footer?: ReactNode;
 }) {
   const { image, initial, view } = props;
   const [category, setCategory] = useState(initial?.category ?? "manchu");
@@ -83,12 +87,23 @@ function LabelForm(props: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const page = usePageContext(image.id);
 
   const isManchu = category === "manchu";
   const preview = abkaiToManchu(transcription);
   const intended = abkaiToManchu(intendedWord);
   const invalid = isManchu && (preview.invalid.length > 0 || intended.invalid.length > 0);
+  /** The main checkbox is about the letters, or about the category when the image is not Manchu. */
+  const unsure = isManchu ? unsureTranscription || unsureCategory : unsureCategory;
   const ready = !invalid && (isManchu ? preview.text !== "" : category !== "");
+
+  function toggleUnsure() {
+    if (!isManchu) setUnsureCategory(!unsureCategory);
+    else {
+      setUnsureTranscription(!unsure);
+      setUnsureCategory(false);
+    }
+  }
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -116,6 +131,8 @@ function LabelForm(props: {
   // Shortcuts use Alt, so that they never clash with typing Abkai into a field.
   const submitRef = useRef(submit);
   submitRef.current = submit;
+  const toggleUnsureRef = useRef(toggleUnsure);
+  toggleUnsureRef.current = toggleUnsure;
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -128,10 +145,9 @@ function LabelForm(props: {
         KeyM: () => setCategory("manchu"),
         KeyN: () => {
           setCategory("");
-          requestAnimationFrame(() => form.current?.querySelector<HTMLSelectElement>(".not-manchu select")?.focus());
+          requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>(".not-manchu input")?.focus());
         },
-        KeyU: () =>
-          category === "manchu" ? setUnsureTranscription((value) => !value) : setUnsureCategory((value) => !value),
+        KeyU: () => toggleUnsureRef.current(),
         KeyP: () => setLargePage((value) => !value),
         Equal: () => props.onViewChange({ ...view, zoom: Math.min(3, view.zoom * 1.25) }),
         Minus: () => props.onViewChange({ ...view, zoom: Math.max(0.5, view.zoom / 1.25) }),
@@ -144,132 +160,167 @@ function LabelForm(props: {
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [category, view, props]);
+  }, [view, props]);
+
+  const pageViewer = page.context ? (
+    <PageViewer context={page.context} />
+  ) : (
+    <p className="hint">{page.error || "Loading page…"}</p>
+  );
 
   return (
-    <form className="labelling" onSubmit={submit} ref={form}>
-      <div className="comparison">
-        <figure className="crop-figure">
-          <figcaption>Image</figcaption>
-          <CropImage src={image.imageUrl} alt="The word to label" view={view} />
-          <CropViewControls view={view} onChange={props.onViewChange} />
-        </figure>
-        <div className="reading-and-page">
-          {/* Kept when the image is not Manchu, so that the fields do not move. */}
-          <figure>
-            <figcaption>Your reading</figcaption>
-            <ManchuText text={isManchu ? preview.text : ""} className="preview" />
+    <form className="column-group" onSubmit={submit} ref={form}>
+      {largePage ? (
+        <section className="column large-page" aria-label="On the page">
+          <div className="with-action">
+            <h2>On the page</h2>
+            <button type="button" className="link" onClick={() => setLargePage(false)}>
+              Back to the word
+            </button>
+          </div>
+          {pageViewer}
+        </section>
+      ) : (
+        <>
+          <figure className="column image-column">
+            <figcaption>Image</figcaption>
+            <div className="crop-window">
+              <CropImage src={image.imageUrl} alt="The word to label" view={view} />
+            </div>
+            <CropViewControls view={view} onChange={props.onViewChange} />
           </figure>
-          <figure className="page-thumbnail">
-            <figcaption>
-              On the page{" "}
-              <button type="button" className="link" onClick={() => setLargePage(!largePage)}>
-                {largePage ? "smaller" : "larger"}
-              </button>
-            </figcaption>
-            {!largePage && <PageView imageId={image.id} small />}
-          </figure>
-        </div>
-      </div>
+          <div className="column reading-column">
+            {/* Kept when the image is not Manchu, so that the fields do not move. */}
+            <figure>
+              <figcaption>Your reading</figcaption>
+              <Reading text={isManchu ? preview.text : ""} />
+            </figure>
+            <div>
+              <div className="with-action">
+                <strong>On the page</strong>
+                <button type="button" className="link" onClick={() => setLargePage(true)}>
+                  Larger
+                </button>
+              </div>
+              {pageViewer}
+            </div>
+          </div>
+        </>
+      )}
 
-      <div className="fields">
+      <div className="column form-column">
         {initial && <p className="notice">You are changing your last answer.</p>}
-        <CategoryField value={category} onChange={setCategory}>
-          <label className="unsure">
-            <input
-              type="checkbox"
-              checked={unsureCategory}
-              onChange={(event) => setUnsureCategory(event.target.checked)}
-            />
-            Not sure
-          </label>
-        </CategoryField>
+        <CategoryField value={category} onChange={setCategory} />
 
         {isManchu && (
-          <>
+          <div>
             <AbkaiField
               id="transcription"
               label="What is written (Abkai)"
               value={transcription}
               onChange={setTranscription}
               autoFocus
+              large
             />
-            <p className="hint">
-              Type exactly what is written. Use ? for a letter you cannot read. You can also click a letter in
-              the letter forms to type it.
-            </p>
-            <label className="unsure">
-              <input
-                type="checkbox"
-                checked={unsureTranscription}
-                onChange={(event) => setUnsureTranscription(event.target.checked)}
-              />
-              Not sure
-            </label>
+            <p className="hint">Type exactly what is written. Use ? for a letter you cannot read.</p>
+          </div>
+        )}
+
+        <div>
+          <label className="check">
+            <input type="checkbox" checked={unsure} onChange={toggleUnsure} />
+            I’m not sure
+          </label>
+          {isManchu && unsure && (
+            <fieldset className="unsure-about">
+              <legend>About what?</legend>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={unsureTranscription}
+                  onChange={(event) => setUnsureTranscription(event.target.checked)}
+                />
+                The letters
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={unsureCategory}
+                  onChange={(event) => setUnsureCategory(event.target.checked)}
+                />
+                Whether it is Manchu
+              </label>
+            </fieldset>
+          )}
+        </div>
+
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" className="main-action" disabled={!ready || busy}>
+          {props.submitLabel}
+        </button>
+        {props.onCancel && (
+          <button type="button" onClick={props.onCancel}>
+            Cancel
+          </button>
+        )}
+
+        <div className="extras">
+          {isManchu && (
             <details open={Boolean(initial?.intendedWord)}>
               <summary>The intended word is different</summary>
               <AbkaiField id="intended" label="Intended word (Abkai)" value={intendedWord} onChange={setIntendedWord} />
             </details>
-          </>
-        )}
-
-        <details open>
-          <summary>
-            Style: {production.replace("_", " ")}, {script}
-          </summary>
-          <label>
-            Production
-            <select value={production} onChange={(event) => setProduction(event.target.value)}>
-              {PRODUCTION.map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Script
-            <select value={script} onChange={(event) => setScript(event.target.value)}>
-              {SCRIPT.map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="unsure">
-            <input type="checkbox" checked={unsureStyle} onChange={(event) => setUnsureStyle(event.target.checked)} />
-            Not sure
-          </label>
-        </details>
-
-        {error && <p role="alert">{error}</p>}
-        <div className="actions">
-          <button type="submit" disabled={!ready || busy}>
-            {props.submitLabel}
-          </button>
-          {props.onCancel && (
-            <button type="button" className="secondary" onClick={props.onCancel}>
-              Cancel
-            </button>
           )}
+          <details>
+            <summary>
+              Style: {production.replace("_", " ")}, {script}
+              {unsureStyle && " (not sure)"}
+            </summary>
+            <div className="style-fields">
+              <label>
+                Production
+                <select value={production} onChange={(event) => setProduction(event.target.value)}>
+                  {PRODUCTION.map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Script
+                <select value={script} onChange={(event) => setScript(event.target.value)}>
+                  {SCRIPT.map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={unsureStyle}
+                  onChange={(event) => setUnsureStyle(event.target.checked)}
+                />
+                I’m not sure about the style
+              </label>
+            </div>
+          </details>
+          <details>
+            <summary>Keyboard shortcuts</summary>
+            <dl className="shortcuts">
+              {SHORTCUTS.map(([keys, action]) => (
+                <div key={keys}>
+                  <dt>{keys}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          {props.footer}
         </div>
-        <details className="shortcuts">
-          <summary>Keyboard shortcuts</summary>
-          <dl>
-            {SHORTCUTS.map(([keys, action]) => (
-              <div key={keys}>
-                <dt>
-                  <kbd>{keys}</kbd>
-                </dt>
-                <dd>{action}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
       </div>
-
-      {largePage && <PageView imageId={image.id} />}
     </form>
   );
 }
@@ -388,21 +439,20 @@ export function Labelling({ onNotQualified }: { onNotQualified: () => void }) {
     return () => clearTimeout(timer);
   }, [lastSaved]);
 
+  const changeLast = lastSaved && !changing && (
+    <div>
+      <button type="button" className="link" onClick={startChange}>
+        Change my last answer
+      </button>
+    </div>
+  );
   const needsBreak = count > 0 && count % BREAK_EVERY === 0 && breakDismissed !== count;
 
   return (
-    <main>
+    <>
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>
-      <div className="session-bar">
-        <span>{count} labelled this session</span>
-        {lastSaved && !changing && (
-          <button type="button" className="link" onClick={startChange}>
-            Change my last answer (Alt+Z)
-          </button>
-        )}
-      </div>
       {needsBreak && (
         <p className="notice" role="status">
           You have labelled {count} images. A short break helps keep your readings accurate.{" "}
@@ -411,43 +461,51 @@ export function Labelling({ onNotQualified }: { onNotQualified: () => void }) {
           </button>
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      {changing ? (
-        <LabelForm
-          key={`change-${changing.image.id}`}
-          image={changing.image}
-          initial={changing.label}
-          submitLabel="Save the change"
-          view={view}
-          onViewChange={setView}
-          onCancel={() => setChanging(null)}
-          onSubmit={async (label) => {
-            await changeLabel(changing.image.id, label);
-            setChanging(null);
-            setLastSaved(Date.now());
-            setAnnouncement("Your answer was changed. Back to the image you were on.");
-          }}
-        />
-      ) : (
-        <>
-          {image === undefined && !error && <p className="status">Loading…</p>}
-          {image === null && <p className="status">There are no more images to label. Thank you!</p>}
-          {image && (
-            <LabelForm
-              key={image.id}
-              image={image}
-              submitLabel="Save and next"
-              view={view}
-              onViewChange={setView}
-              onSubmit={async (label) => {
-                await submitLabel(image.id, label);
-                saved();
-                loadNext();
-              }}
-            />
-          )}
-        </>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
       )}
-    </main>
+      <Frame count={count} caption="labelled this session">
+        {changing ? (
+          <LabelForm
+            key={`change-${changing.image.id}`}
+            image={changing.image}
+            initial={changing.label}
+            submitLabel="Save the change"
+            view={view}
+            onViewChange={setView}
+            onCancel={() => setChanging(null)}
+            onSubmit={async (label) => {
+              await changeLabel(changing.image.id, label);
+              setChanging(null);
+              setLastSaved(Date.now());
+              setAnnouncement("Your answer was changed. Back to the image you were on.");
+            }}
+          />
+        ) : image ? (
+          <LabelForm
+            key={image.id}
+            image={image}
+            submitLabel="Save and next"
+            view={view}
+            onViewChange={setView}
+            footer={changeLast}
+            onSubmit={async (label) => {
+              await submitLabel(image.id, label);
+              saved();
+              loadNext();
+            }}
+          />
+        ) : (
+          <Sheet>
+            {image === undefined && !error && <p className="status">Loading…</p>}
+            {image === null && <p className="status">There are no more images to label. Thank you!</p>}
+            {changeLast}
+          </Sheet>
+        )}
+        <Reference />
+      </Frame>
+    </>
   );
 }

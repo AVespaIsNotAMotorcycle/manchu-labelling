@@ -1,5 +1,5 @@
 import { abkaiToManchu } from "@manchu-labelling/script";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   answerQuiz,
@@ -15,11 +15,13 @@ import { categoryName, CategoryField } from "./CategoryField.tsx";
 import { CropImage } from "./CropImage.tsx";
 import { DisputeForm } from "./DisputeForm.tsx";
 import { diffLetters } from "../letter-diff.ts";
-import { ManchuText } from "./ManchuText.tsx";
+import { Frame, Sheet } from "./Frame.tsx";
+import { Reading } from "./Reading.tsx";
+import { Reference } from "./Reference.tsx";
 
 function Introduction({ onStart, lostToChecks }: { onStart: () => void; lostToChecks: boolean }) {
   return (
-    <section className="panel introduction">
+    <section className="introduction">
       <h1>Training</h1>
       {lostToChecks && (
         <p className="notice" role="status">
@@ -63,7 +65,7 @@ function Introduction({ onStart, lostToChecks }: { onStart: () => void; lostToCh
         You can see your overall accuracy on the Progress page. Past test images appear there after a
         delay, and you can dispute any answer that you think is wrong, including answers in this quiz.
       </p>
-      <button type="button" onClick={onStart} autoFocus>
+      <button type="button" className="primary" onClick={onStart} autoFocus>
         Start the quiz
       </button>
     </section>
@@ -99,31 +101,19 @@ function PhaseSteps({ phases, current }: { phases: QuizPhase[]; current: number 
           className={passed ? "done" : index === current ? "active" : undefined}
           aria-current={index === current ? "step" : undefined}
         >
-          <span className="phase-number" aria-hidden="true">
-            {passed ? (
-              <svg viewBox="0 0 16 16">
-                <path d={CHECK} />
-              </svg>
-            ) : (
-              index + 1
-            )}
-          </span>
-          <span className="phase-name">
-            {PHASE_NAMES[phase] ?? phase}
-            {passed && <span className="visually-hidden"> (passed)</span>}
-          </span>
+          {passed && (
+            <svg viewBox="0 0 16 16" role="img" aria-label="Passed">
+              <path d={CHECK} />
+            </svg>
+          )}
+          {PHASE_NAMES[phase] ?? phase}
         </li>
       ))}
     </ol>
   );
 }
 
-function ProgressMeter(props: {
-  progress: QuizProgress;
-  practice: boolean;
-  onPracticeChange: (practice: boolean) => void;
-}) {
-  const { progress, practice, onPracticeChange } = props;
+function ProgressMeter({ progress, practice }: { progress: QuizProgress; practice: boolean }) {
   const { phases } = progress;
   const current = phases.findIndex(({ passed }) => !passed);
   const phase = phases[current];
@@ -131,27 +121,16 @@ function ProgressMeter(props: {
 
   let detail;
   if (practice) {
-    detail = (
-      <>
-        <p>
-          <strong>Practice with synthetic images.</strong> These answers do not affect your progress.
-        </p>
-        <button type="button" onClick={() => onPracticeChange(false)}>
-          Back to the quiz
-        </button>
-      </>
-    );
+    detail = <p>Practice with synthetic images. These answers do not affect your progress.</p>;
   } else if (!phase) {
-    detail = <p><strong>You have passed every phase.</strong></p>;
+    detail = <p>You have passed every phase.</p>;
   } else {
     const goal = next ? `to move on to ${PHASE_NAMES[next.phase]?.toLowerCase()}` : "to qualify";
     const slots = Array.from({ length: phase.length }, (_, index) => phase.recent[index]);
     detail = (
       <>
         <p>
-          <strong>
-            {phase.needed} more correct in a row {goal}
-          </strong>
+          {phase.needed} more correct in a row {goal}
         </p>
         <ol className="marks" aria-label={`Your last ${phase.length} answers in this phase, oldest first`}>
           {slots.map((correct, index) => (
@@ -163,15 +142,10 @@ function ProgressMeter(props: {
   }
 
   return (
-    <div className="progress">
-      <PhaseSteps phases={phases} current={current} />
-      {detail}
-      {!practice && phases[0]?.passed && (
-        <button type="button" onClick={() => onPracticeChange(true)}>
-          Practise with synthetic images
-        </button>
-      )}
-    </div>
+    <section className="progress" aria-label="Quiz progress">
+      <PhaseSteps phases={phases} current={practice ? -1 : current} />
+      <div className="progress-detail">{detail}</div>
+    </section>
   );
 }
 
@@ -182,10 +156,7 @@ function LetterDiff({ expected, given }: { expected: string; given: string }) {
   const extra = letters.filter(({ kind }) => kind === "extra").length;
   return (
     <div className="letter-diff">
-      <p className="hint">
-        Letter by letter: <span className="diff-missing">underlined</span> letters are in the answer but not your
-        reading, and <span className="diff-extra">struck</span> letters are in your reading but not the answer.
-      </p>
+      <h2>Letter by letter</h2>
       <p className="diff-letters" aria-label={`${missing} letters missed and ${extra} letters added`}>
         {letters.map(({ abkai, kind }, index) => (
           <span key={index} className={kind === "same" ? undefined : `diff-${kind}`}>
@@ -194,6 +165,10 @@ function LetterDiff({ expected, given }: { expected: string; given: string }) {
             {abkai}
           </span>
         ))}
+      </p>
+      <p className="hint">
+        Underlined letters are in the answer but not your reading. Struck letters are in your reading but not
+        the answer.
       </p>
     </div>
   );
@@ -206,38 +181,47 @@ function Feedback(props: {
   practice: boolean;
   onNext: () => void;
   onFinish: () => void;
+  /** Links to practise or start again. */
+  links: ReactNode;
 }) {
   const { item, given, result, practice, onNext, onFinish } = props;
   const { answer, correct, progress } = result;
   const [dispute, setDispute] = useState<"closed" | "open" | "sent">("closed");
   const givenManchu = abkaiToManchu(given.abkai).text;
   return (
-    <div className="labelling">
-      <div className="comparison">
-        <figure>
-          <figcaption>Image</figcaption>
+    <>
+      <figure className="column answer-column">
+        <figcaption>Image</figcaption>
+        <div className="crop-window">
           <CropImage src={item.imageUrl} />
+        </div>
+      </figure>
+      {answer.manchu && (
+        <figure className="column answer-column">
+          <figcaption>Correct reading</figcaption>
+          <Reading text={answer.manchu} />
         </figure>
-        {answer.manchu && (
-          <figure>
-            <figcaption>Correct reading</figcaption>
-            <ManchuText text={answer.manchu} className="preview" />
-          </figure>
-        )}
-        {!correct && given.category === "manchu" && (
-          <figure>
-            <figcaption>Your reading</figcaption>
-            <ManchuText text={givenManchu} className="preview" />
-          </figure>
-        )}
-      </div>
-      <div className="fields">
-        <p className={correct ? "result right" : "result wrong"} role="status">
+      )}
+      {!correct && given.category === "manchu" && (
+        <figure className="column answer-column">
+          <figcaption>Your reading</figcaption>
+          <Reading text={givenManchu} wrong />
+        </figure>
+      )}
+      <section className="column result-column" aria-label="Result">
+        <h1 className={correct ? "verdict" : "verdict wrong"} role="status">
           {correct ? "Correct" : "Not quite"}
-        </p>
+        </h1>
+        {!correct && answer.manchu && given.category === "manchu" && givenManchu && (
+          <LetterDiff expected={answer.manchu} given={givenManchu} />
+        )}
         <dl>
-          <dt>Answer</dt>
-          <dd>{categoryName(answer.category)}</dd>
+          {!answer.abkai && (
+            <>
+              <dt>Answer</dt>
+              <dd>{categoryName(answer.category)}</dd>
+            </>
+          )}
           {answer.abkai && (
             <>
               <dt>Abkai</dt>
@@ -252,14 +236,21 @@ function Feedback(props: {
               <dd>{given.category === "manchu" ? given.abkai : categoryName(given.category)}</dd>
             </>
           )}
+          <dt>Source</dt>
+          <dd>{result.source}</dd>
         </dl>
-        {!correct && answer.manchu && given.category === "manchu" && givenManchu && (
-          <LetterDiff expected={answer.manchu} given={givenManchu} />
-        )}
-        <p className="hint">Source: {result.source}</p>
-        {dispute === "closed" && (
-          <button type="button" className="link" onClick={() => setDispute("open")}>
-            I think this answer is wrong
+        {progress.qualified && !practice ? (
+          <>
+            <p>
+              <strong>You are ready to label.</strong>
+            </p>
+            <button type="button" className="main-action" onClick={onFinish} autoFocus>
+              Start labelling
+            </button>
+          </>
+        ) : (
+          <button type="button" className="main-action" onClick={onNext} autoFocus>
+            Next image
           </button>
         )}
         {dispute === "open" && (
@@ -272,20 +263,16 @@ function Feedback(props: {
           />
         )}
         {dispute === "sent" && <p className="hint">Thank you. A reviewer will look at this answer.</p>}
-        {progress.qualified && !practice ? (
-          <>
-            <p className="result right">You are ready to label.</p>
-            <button type="button" onClick={onFinish} autoFocus>
-              Start labelling
+        <div className="links">
+          {dispute === "closed" && (
+            <button type="button" className="link" onClick={() => setDispute("open")}>
+              I think this answer is wrong
             </button>
-          </>
-        ) : (
-          <button type="button" onClick={onNext} autoFocus>
-            Next image
-          </button>
-        )}
-      </div>
-    </div>
+          )}
+          {props.links}
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -294,6 +281,7 @@ function Question(props: {
   onAnswered: (given: { category: string; abkai: string }, result: QuizFeedback) => void;
   scriptClass: string;
   practice: boolean;
+  links: ReactNode;
 }) {
   const { item, onAnswered, scriptClass, practice } = props;
   const [category, setCategory] = useState("manchu");
@@ -322,38 +310,38 @@ function Question(props: {
   }
 
   return (
-    <form className="labelling" onSubmit={submit}>
-      <div className="comparison">
-        <figure>
-          <figcaption>Image</figcaption>
+    <form className="column-group" onSubmit={submit}>
+      <figure className="column image-column">
+        <figcaption>Image</figcaption>
+        <div className="crop-window">
           <CropImage src={item.imageUrl} />
-        </figure>
-        {/* Kept when the image is not Manchu, so that the fields do not move. */}
-        <figure>
-          <figcaption>Your reading</figcaption>
-          <ManchuText text={isManchu ? preview.text : ""} className="preview" />
-        </figure>
-      </div>
-      <div className="fields">
+        </div>
+      </figure>
+      {/* Kept when the image is not Manchu, so that the fields do not move. */}
+      <figure className="column reading-column">
+        <figcaption>Your reading</figcaption>
+        <Reading text={isManchu ? preview.text : ""} />
+      </figure>
+      <div className="column form-column">
         <CategoryField value={category} onChange={setCategory} />
         {isManchu && (
-          <>
+          <div>
             <AbkaiField
               id="quiz-answer"
               label="What is written (Abkai)"
               value={abkai}
               onChange={setAbkai}
               autoFocus
+              large
             />
             <p className="hint">Type exactly what is written.</p>
-          </>
+          </div>
         )}
         {error && <p role="alert">{error}</p>}
-        <div className="actions">
-          <button type="submit" disabled={!ready}>
-            Check answer
-          </button>
-        </div>
+        <button type="submit" className="main-action" disabled={!ready}>
+          Check answer
+        </button>
+        <div className="links">{props.links}</div>
       </div>
     </form>
   );
@@ -414,71 +402,100 @@ export function Training(props: {
     }
   }
 
-  return (
-    <main>
-      {error && <p role="alert">{error}</p>}
-      {progress && isNew && !started ? (
-        <Introduction onStart={() => setStarted(true)} lostToChecks={progress.lostToChecks} />
+  const phaseIndex = shown?.phases.findIndex(({ passed }) => !passed) ?? -1;
+  const spine =
+    shown && phaseIndex >= 0 && !practice ? { count: phaseIndex + 1, caption: `of ${shown.phases.length}` } : {};
+  const introducing = Boolean(progress && isNew && !started);
+
+  const links = (
+    <>
+      {practice ? (
+        <button type="button" className="link" onClick={() => setPractice(false)}>
+          Back to the quiz
+        </button>
       ) : (
-        <>
-          {shown && (
-            <ProgressMeter
-              progress={shown}
-              practice={practice}
-              onPracticeChange={setPractice}
-            />
-          )}
-          {item === undefined && !error && <p className="status">Loading…</p>}
-          {item === null && <p className="status">There are no quiz images yet.</p>}
-          {item && answered && (
-            <Feedback
-              item={item}
-              given={answered.given}
-              result={answered.result}
-              practice={practice}
-              onNext={loadNext}
-              onFinish={onQualified}
-            />
-          )}
-          {finished && (
-            <section className="panel qualified">
-              <h2>You are qualified to label</h2>
-              <p>
-                You can start labelling now. You can also keep practising, which does not change anything.
-              </p>
-              <div className="actions">
-                <button type="button" onClick={onQualified} autoFocus>
-                  Start labelling
-                </button>
-                {progress?.phases[0]?.passed && (
-                  <button type="button" className="secondary" onClick={() => setPractice(true)}>
-                    Practise with synthetic images
-                  </button>
-                )}
-                <button type="button" className="secondary" onClick={() => setKeepGoing(true)}>
-                  Keep answering quiz images
-                </button>
-              </div>
-            </section>
-          )}
-          {item && !answered && !finished && (
-            <Question
-              key={item.id}
-              item={item}
-              scriptClass={scriptClass}
-              practice={practice}
-              onAnswered={(given, result) => setAnswered({ given, result })}
-            />
-          )}
-          {canReset && (
-            <p className="hint">
-              <button type="button" className="link" onClick={startAgain}>
-                Start the quiz again
-              </button>
-            </p>
-          )}
-        </>
+        shown?.phases[0]?.passed && (
+          <button type="button" className="link" onClick={() => setPractice(true)}>
+            Practise with synthetic images
+          </button>
+        )
       )}
-    </main>
+      {canReset && (
+        <button type="button" className="link" onClick={startAgain}>
+          Start the quiz again
+        </button>
+      )}
+    </>
+  );
+
+  let content;
+  if (introducing && progress) {
+    content = (
+      <Sheet>
+        <Introduction onStart={() => setStarted(true)} lostToChecks={progress.lostToChecks} />
+      </Sheet>
+    );
+  } else if (finished) {
+    content = (
+      <Sheet className="qualified">
+        <h1>You are qualified to label</h1>
+        <p>You can start labelling now. You can also keep practising, which does not change anything.</p>
+        <div className="actions">
+          <button type="button" className="primary" onClick={onQualified} autoFocus>
+            Start labelling
+          </button>
+          <button type="button" onClick={() => setKeepGoing(true)}>
+            Keep answering quiz images
+          </button>
+        </div>
+        <div className="links">{links}</div>
+      </Sheet>
+    );
+  } else if (item && answered) {
+    content = (
+      <Feedback
+        item={item}
+        given={answered.given}
+        result={answered.result}
+        practice={practice}
+        onNext={loadNext}
+        onFinish={onQualified}
+        links={links}
+      />
+    );
+  } else if (item) {
+    content = (
+      <>
+        <Question
+          key={item.id}
+          item={item}
+          scriptClass={scriptClass}
+          practice={practice}
+          onAnswered={(given, result) => setAnswered({ given, result })}
+          links={links}
+        />
+        <Reference />
+      </>
+    );
+  } else {
+    content = (
+      <Sheet>
+        {item === undefined && !error && <p className="status">Loading…</p>}
+        {item === null && <p className="status">There are no quiz images yet.</p>}
+        {item === null && <div className="links">{links}</div>}
+      </Sheet>
+    );
+  }
+
+  return (
+    <>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      {shown && !introducing && <ProgressMeter progress={shown} practice={practice} />}
+      <Frame {...spine}>{content}</Frame>
+    </>
   );
 }

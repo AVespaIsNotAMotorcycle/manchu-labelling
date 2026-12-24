@@ -124,18 +124,18 @@ export function DisputeReview({ onChange }: { onChange?: () => void }) {
               />
             ) : (
               <div className="actions">
-                <button type="button" disabled={busy} onClick={() => decide("upheld")}>
+                <button type="button" className="primary" disabled={busy} onClick={() => decide("upheld")}>
                   The answer stands (U)
                 </button>
                 {item.kind === "check" && (
-                  <button type="button" className="secondary" disabled={busy} onClick={() => setCorrecting(true)}>
+                  <button type="button" disabled={busy} onClick={() => setCorrecting(true)}>
                     Correct the answer (C)
                   </button>
                 )}
-                <button type="button" className="secondary" disabled={busy} onClick={() => decide("withdrawn")}>
+                <button type="button" disabled={busy} onClick={() => decide("withdrawn")}>
                   {item.kind === "quiz" ? "Take it out of the quiz" : "Stop using it as a check"} (W)
                 </button>
-                <button type="button" className="secondary" disabled={items.length < 2} onClick={skip}>
+                <button type="button" disabled={items.length < 2} onClick={skip}>
                   Skip for now (S)
                 </button>
               </div>

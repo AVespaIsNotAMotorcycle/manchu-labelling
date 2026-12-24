@@ -13,6 +13,8 @@ export function AbkaiField(props: {
   onChange: (value: string) => void;
   autoFocus?: boolean;
   disabled?: boolean;
+  /** The main question on the screen, with large letters on a ruled line. */
+  large?: boolean;
 }) {
   const { text, invalid } = abkaiToManchu(props.value);
   const input = useRef<HTMLInputElement>(null);
@@ -42,7 +44,7 @@ export function AbkaiField(props: {
   }, [props.autoFocus]);
 
   return (
-    <div className="abkai-field">
+    <div className={props.large ? "abkai-field large" : "abkai-field"}>
       <label htmlFor={props.id}>{props.label}</label>
       <input
         ref={input}
@@ -57,8 +59,14 @@ export function AbkaiField(props: {
         onFocus={() => setActiveAbkaiField(field.current)}
         onChange={(event) => props.onChange(event.target.value)}
       />
-      {invalid.length > 0 && <p role="alert">Not Abkai: {invalid.join(" ")}</p>}
-      {text && <p className="romanization">Möllendorff: {manchuToMollendorff(text).text}</p>}
+      {/* The line keeps its height when empty, so that the fields below do not move while typing. */}
+      <div className="abkai-note">
+        {invalid.length > 0 ? (
+          <span role="alert">Not Abkai: {invalid.map((character) => (character === " " ? "space" : character)).join(" ")}</span>
+        ) : (
+          text && `Möllendorff: ${manchuToMollendorff(text).text}`
+        )}
+      </div>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "../../api.ts";
 import { addOwnFont, FONT_SOURCE_URL, removeOwnFont, useFonts } from "../../fonts.ts";
 import { PasswordInput as ShownPasswordInput } from "../PasswordInput.tsx";
+import { Frame, Sheet } from "../Frame.tsx";
 import { isAcceptable, NewPasswordField } from "./PasswordField.tsx";
 
 /** A small form that shows its own error and success messages. */
@@ -350,17 +351,22 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
 
 export function Account(props: { account: AccountData; onChange: () => void; onDeleted: () => void }) {
   return (
-    <main className="account">
-      {props.account.twoFactorRequired && (
-        <p className="notice" role="status">
-          Reviewers and admins must turn on two-factor authentication before using their tools.
+    <Frame>
+      <Sheet className="account">
+        <p>
+          Logged in as <strong>{props.account.email}</strong>
         </p>
-      )}
-      <TwoFactor account={props.account} onChange={props.onChange} />
-      <ChangePassword />
-      <CreditName />
-      <OwnFonts />
-      <DeleteAccount onDeleted={props.onDeleted} />
-    </main>
+        {props.account.twoFactorRequired && (
+          <p className="notice" role="status">
+            Reviewers and admins must turn on two-factor authentication before using their tools.
+          </p>
+        )}
+        <TwoFactor account={props.account} onChange={props.onChange} />
+        <ChangePassword />
+        <CreditName />
+        <OwnFonts />
+        <DeleteAccount onDeleted={props.onDeleted} />
+      </Sheet>
+    </Frame>
   );
 }

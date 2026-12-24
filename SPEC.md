@@ -3,7 +3,7 @@
 A web app for crowdsourcing labels on word images from historical Manchu sources, and the design of
 the open dataset it produces.
 
-**Status:** draft, last updated 2026-11-16. Items marked **[Proposed]** are suggested defaults the
+**Status:** draft, last updated 2026-12-23. Items marked **[Proposed]** are suggested defaults the
 owner has not yet approved. Everything else is agreed. Unresolved questions are in
 [section 12](#12-open-questions).
 
@@ -142,7 +142,7 @@ Manjurists.
 - As the user types, the word is rendered in Manchu script next to the image, so they can compare the
   two. Rendering needs testing, because digital Manchu display is not fully settled.
 - The letter-form reference is always available, with links to Roth Li's *The Manchu script* and
-  *Introduction to Manchu in 21 Lessons*. Its tabs group vowels, consonants, letters for transliterating
+  *Introduction to Manchu in 21 Lessons*. Its menu groups vowels, consonants, letters for transliterating
   Chinese, and syllables where a letter changes shape with its vowel. These are linked rather than reproduced because their license
   is unknown.
 - Users can change the Manchu font from the top bar without leaving the page, and the choice is kept in
@@ -157,6 +157,14 @@ Manjurists.
   counts the images labelled in a session and suggests a break every 50.
 - Wrong quiz answers show the reading letter by letter, marking letters missed and added. Once a user
   qualifies, the quiz stops and offers labelling, practice, or more quiz images.
+- As built, 2026-12-23: the screens follow the owner's "Printed page" design, drawn like a woodblock
+  book: paper, ink, and one red, with ruled columns inside a double border and a folded edge that holds a
+  count. Labelling has columns for the image, the user's reading with the page under it, the form, and
+  the letter forms. On a phone the columns stack, with the form straight after the image. The body font
+  is Gentium Plus, bundled under the SIL Open Font License.
+- One "I'm not sure" box covers the usual case, which is the letters for a Manchu image and the category
+  for any other. Ticking it on a Manchu image also offers "Whether it is Manchu", and the style has its
+  own box, so labels still record the three kinds of confidence separately.
 - Review screens show the page beside the crop, take single-key shortcuts, and let a reviewer skip an
   item for now. The Review tab shows how many items wait in each section. The letter forms only appear
   on the Label, Training, and Review tabs.

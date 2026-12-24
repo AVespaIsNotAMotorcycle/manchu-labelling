@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import {
   acceptLicense,
@@ -13,20 +13,45 @@ import {
 import { Account as AccountPage } from "./components/account/Account.tsx";
 import { ForgotPassword, Register, ResetPassword, VerifyEmail } from "./components/account/PublicPages.tsx";
 import { FontPicker } from "./components/FontPicker.tsx";
+import { Frame, Sheet } from "./components/Frame.tsx";
 import { Admin } from "./components/Admin.tsx";
 import { Labelling } from "./components/Labelling.tsx";
 import { LicensePrompt } from "./components/LicensePrompt.tsx";
 import { Login } from "./components/Login.tsx";
 import { Profile } from "./components/Profile.tsx";
-import { Reference } from "./components/Reference.tsx";
 import { Review } from "./components/Review.tsx";
 import { Training } from "./components/Training.tsx";
 import { navigate, useLocation } from "./navigation.ts";
 
 type View = "label" | "train" | "progress" | "review" | "admin" | "account";
 
+/** The title, the work tabs once there are any, the font menu, and the account links. */
+function TopBar(props: { children?: ReactNode; onAccount?: () => void; accountOpen?: boolean; onLogOut: () => void }) {
+  return (
+    <header className="top-bar">
+      <strong className="title">Manchu Labelling</strong>
+      {props.children}
+      <FontPicker />
+      {props.onAccount && (
+        <button
+          type="button"
+          className="link"
+          aria-current={props.accountOpen ? "page" : undefined}
+          onClick={props.onAccount}
+        >
+          Account
+        </button>
+      )}
+      <button type="button" className="link" onClick={props.onLogOut}>
+        Log out
+      </button>
+    </header>
+  );
+}
+
 function Workspace(props: {
   account: Account;
+  onLogOut: () => void;
   onAccountChange: () => void;
   onDeleted: () => void;
   status: TrainingStatus;
@@ -49,77 +74,65 @@ function Workspace(props: {
   }, [canReview, props.account.twoFactorRequired]);
   useEffect(refreshCounts, [refreshCounts, view]);
   const waiting = counts ? counts.labels + counts.disputes + counts.heldBack : 0;
-  // The letter forms help when reading Manchu, and only take room elsewhere.
-  const showReference = view === "label" || view === "train" || view === "review";
   const scriptClass = status.classes[0]?.scriptClass;
 
+  const tab = (name: View, label: ReactNode, disabled = false) => (
+    <button
+      type="button"
+      aria-current={view === name ? "page" : undefined}
+      disabled={disabled}
+      title={disabled ? "Complete training to start labelling" : undefined}
+      onClick={() => onViewChange(name)}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className={showReference ? "workspace" : "workspace without-reference"}>
-      <div className="work">
+    <>
+      <TopBar onAccount={() => onViewChange("account")} accountOpen={view === "account"} onLogOut={props.onLogOut}>
         <nav className="tabs" aria-label="Work">
-          <button
-            type="button"
-            aria-current={view === "label"}
-            disabled={!canLabel}
-            title={canLabel ? undefined : "Complete training to start labelling"}
-            onClick={() => onViewChange("label")}
-          >
-            Label
-          </button>
-          <button type="button" aria-current={view === "train"} onClick={() => onViewChange("train")}>
-            Training
-          </button>
-          <button type="button" aria-current={view === "progress"} onClick={() => onViewChange("progress")}>
-            Progress
-          </button>
-          {canReview && (
-            <button type="button" aria-current={view === "review"} onClick={() => onViewChange("review")}>
-              Review
-              {waiting > 0 && <span className="count"> ({waiting})</span>}
-            </button>
-          )}
-          {isAdmin && (
-            <button type="button" aria-current={view === "admin"} onClick={() => onViewChange("admin")}>
-              Admin
-            </button>
-          )}
+          {tab("label", "Label", !canLabel)}
+          {tab("train", "Training")}
+          {tab("progress", "Progress")}
+          {canReview && tab("review", waiting > 0 ? `Review (${waiting})` : "Review")}
+          {isAdmin && tab("admin", "Admin")}
         </nav>
-        {!canLabel && (
-          <p className="hint tab-hint">
-            The Label tab opens once you pass the quiz in Training.
-          </p>
-        )}
-        {props.account.twoFactorRequired && view !== "account" && (canReview || isAdmin) && (
-          <p className="notice" role="status">
-            Reviewers and admins must turn on two-factor authentication before using their tools.{" "}
-            <button type="button" className="link" onClick={() => onViewChange("account")}>
-              Set it up in your account
-            </button>
-          </p>
-        )}
-        {view === "label" && (
-          <Labelling
-            onNotQualified={() => {
-              onStatusChange();
-              onViewChange("train");
-            }}
-          />
-        )}
-        {view === "progress" && <Profile />}
-        {view === "review" && canReview && <Review counts={counts} onChange={refreshCounts} />}
-        {view === "admin" && isAdmin && <Admin />}
-        {view === "account" && (
-          <AccountPage account={props.account} onChange={props.onAccountChange} onDeleted={props.onDeleted} />
-        )}
-        {view === "train" &&
-          (scriptClass ? (
-            <Training scriptClass={scriptClass} onQualified={onQualified} onReset={onStatusChange} />
-          ) : (
-            <p className="status">There are no quizzes yet.</p>
-          ))}
-      </div>
-      {showReference && <Reference />}
-    </div>
+      </TopBar>
+      {!canLabel && <p className="tab-hint">The Label tab opens once you pass the quiz in Training.</p>}
+      {props.account.twoFactorRequired && view !== "account" && (canReview || isAdmin) && (
+        <p className="notice" role="status">
+          Reviewers and admins must turn on two-factor authentication before using their tools.{" "}
+          <button type="button" className="link" onClick={() => onViewChange("account")}>
+            Set it up in your account
+          </button>
+        </p>
+      )}
+      {view === "label" && (
+        <Labelling
+          onNotQualified={() => {
+            onStatusChange();
+            onViewChange("train");
+          }}
+        />
+      )}
+      {view === "progress" && <Profile />}
+      {view === "review" && canReview && <Review counts={counts} onChange={refreshCounts} />}
+      {view === "admin" && isAdmin && <Admin />}
+      {view === "account" && (
+        <AccountPage account={props.account} onChange={props.onAccountChange} onDeleted={props.onDeleted} />
+      )}
+      {view === "train" &&
+        (scriptClass ? (
+          <Training scriptClass={scriptClass} onQualified={onQualified} onReset={onStatusChange} />
+        ) : (
+          <Frame>
+            <Sheet>
+              <p className="status">There are no quizzes yet.</p>
+            </Sheet>
+          </Frame>
+        ))}
+    </>
   );
 }
 
@@ -181,48 +194,46 @@ export function App() {
     );
   }
 
-  return (
-    <>
-      <header className="top-bar">
-        <strong>Manchu Labelling</strong>
-        <FontPicker />
-        <span>
-          {account.email}{" "}
-          {account.licenseAccepted && (
-            <button type="button" className="link" onClick={() => setView("account")}>
-              Account
-            </button>
-          )}{" "}
-          <button type="button" className="link" onClick={() => logOut().then(signedOut)}>
-            Log out
-          </button>
-        </span>
-      </header>
-      {!account.licenseAccepted && (
+  const signOut = () => {
+    logOut().then(signedOut);
+  };
+
+  if (!account.licenseAccepted) {
+    return (
+      <>
+        <TopBar onLogOut={signOut} />
         <LicensePrompt onAccept={() => acceptLicense().then(setAccount)} />
-      )}
-      {account.licenseAccepted && !training && <p className="status">Loading…</p>}
-      {account.licenseAccepted && training && (
-        <Workspace
-          account={account}
-          onAccountChange={() => {
-            getAccount().then(setAccount);
-          }}
-          onDeleted={signedOut}
-          status={training}
-          view={view}
-          onViewChange={setView}
-          onStatusChange={() => {
-            getTrainingStatus().then(setTraining);
-          }}
-          onQualified={() => {
-            getTrainingStatus().then((status) => {
-              setTraining(status);
-              setView("label");
-            });
-          }}
-        />
-      )}
-    </>
+      </>
+    );
+  }
+  if (!training) {
+    return (
+      <>
+        <TopBar onLogOut={signOut} />
+        <p className="status">Loading…</p>
+      </>
+    );
+  }
+  return (
+    <Workspace
+      account={account}
+      onLogOut={signOut}
+      onAccountChange={() => {
+        getAccount().then(setAccount);
+      }}
+      onDeleted={signedOut}
+      status={training}
+      view={view}
+      onViewChange={setView}
+      onStatusChange={() => {
+        getTrainingStatus().then(setTraining);
+      }}
+      onQualified={() => {
+        getTrainingStatus().then((status) => {
+          setTraining(status);
+          setView("label");
+        });
+      }}
+    />
   );
 }

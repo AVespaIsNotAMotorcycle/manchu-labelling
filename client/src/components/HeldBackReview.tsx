@@ -11,7 +11,7 @@ import {
 import { AnswerText } from "./AnswerText.tsx";
 import { categoryName } from "./CategoryField.tsx";
 import { CropImage } from "./CropImage.tsx";
-import { ManchuText } from "./ManchuText.tsx";
+import { Reading } from "./Reading.tsx";
 import { PagePreview } from "./PageView.tsx";
 
 /**
@@ -89,7 +89,7 @@ export function HeldBackReview({ onChange }: { onChange?: () => void }) {
             <figure>
               <figcaption>Agreed answer</figcaption>
               {item.manchu ? (
-                <ManchuText text={item.manchu} className="preview" />
+                <Reading text={item.manchu} />
               ) : (
                 <p className="agreed-category">{categoryName(item.category)}</p>
               )}
@@ -103,13 +103,13 @@ export function HeldBackReview({ onChange }: { onChange?: () => void }) {
               </p>
             )}
             <div className="actions">
-              <button type="button" disabled={busy} onClick={() => decide("yes")}>
+              <button type="button" className="primary" disabled={busy} onClick={() => decide("yes")}>
                 Yes, make it a check (Y)
               </button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => decide("no")}>
+              <button type="button" disabled={busy} onClick={() => decide("no")}>
                 No (N)
               </button>
-              <button type="button" className="secondary" disabled={items.length < 2} onClick={skip}>
+              <button type="button" disabled={items.length < 2} onClick={skip}>
                 Skip for now (S)
               </button>
             </div>
@@ -166,7 +166,7 @@ function RecentDecisions({ onUndone }: { onUndone: () => void }) {
             <AnswerText answer={decision} />
             <div className="past-check-result">
               <p>{decision.decision === "yes" ? "Yes, a hidden check" : "No"}</p>
-              <button type="button" className="secondary" onClick={() => undo(decision)}>
+              <button type="button" onClick={() => undo(decision)}>
                 Undo
               </button>
             </div>

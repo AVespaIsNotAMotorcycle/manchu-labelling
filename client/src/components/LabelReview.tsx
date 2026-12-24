@@ -103,10 +103,10 @@ export function LabelReview({ onChange }: { onChange?: () => void }) {
               <AnswerForm idPrefix={`review-${item.id}`} submitLabel="Save my answer" onSubmit={decide} />
             ) : (
               <div className="actions">
-                <button type="button" className="secondary" onClick={() => setOwnAnswer(true)}>
+                <button type="button" onClick={() => setOwnAnswer(true)}>
                   Give a different answer (D)
                 </button>
-                <button type="button" className="secondary" disabled={items.length < 2} onClick={skip}>
+                <button type="button" disabled={items.length < 2} onClick={skip}>
                   Skip for now (S)
                 </button>
               </div>

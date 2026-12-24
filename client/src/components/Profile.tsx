@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getProfile, type DisputeStatus, type PastCheck, type Profile as ProfileData } from "../api.ts";
 import { AnswerText } from "./AnswerText.tsx";
 import { DisputeForm } from "./DisputeForm.tsx";
+import { Frame, Sheet } from "./Frame.tsx";
 
 const percent = (value: number) => `${Math.round(value * 1000) / 10}%`;
 
@@ -37,7 +38,7 @@ function PastCheckRow({ check, onDisputed }: { check: PastCheck; onDisputed: () 
         </dd>
       </dl>
       <div className="past-check-result">
-        <p className={check.passed ? "result right" : "result wrong"}>
+        <p className={check.passed ? "result" : "result wrong"}>
           {check.passed ? "Correct" : `Not quite (${percent(check.accuracy)} of letters)`}
         </p>
         {check.dispute ? (
@@ -51,7 +52,7 @@ function PastCheckRow({ check, onDisputed }: { check: PastCheck; onDisputed: () 
             onDone={onDisputed}
           />
         ) : (
-          <button type="button" className="secondary" onClick={() => setDisputing(true)}>
+          <button type="button" onClick={() => setDisputing(true)}>
             Dispute
           </button>
         )}
@@ -75,83 +76,89 @@ export function Profile() {
   }, []);
   useEffect(load, [load]);
 
-  if (error) return <p role="alert">{error}</p>;
-  if (!profile) return <p className="status">Loading…</p>;
+  if (error || !profile) {
+    return (
+      <Frame>
+        <Sheet>{error ? <p role="alert">{error}</p> : <p className="status">Loading…</p>}</Sheet>
+      </Frame>
+    );
+  }
 
   return (
-    <main className="profile">
-      <h2>Your accuracy</h2>
-      <p className="hint">
-        Some images have answers we already know. They appear here after you have labelled 25 more
-        images, so that you cannot tell which ones they were while you work.
-      </p>
-      {profile.accuracy.length === 0 ? (
-        <p>No test images to show yet.</p>
-      ) : (
-        <table className="accuracy">
-          <thead>
-            <tr>
-              <th scope="col">Script</th>
-              <th scope="col">Test images</th>
-              <th scope="col">Exactly right</th>
-              <th scope="col">Letters right</th>
-            </tr>
-          </thead>
-          <tbody>
-            {profile.accuracy.map((row) => (
-              <tr key={row.scriptClass}>
-                <th scope="row">{CLASS_NAMES[row.scriptClass] ?? row.scriptClass}</th>
-                <td>{row.answered}</td>
-                <td>{percent(row.passed / row.answered)}</td>
-                <td>{percent(row.accuracy)}</td>
+    <Frame>
+      <Sheet className="profile">
+        <h2>Your accuracy</h2>
+        <p className="hint">
+          Some images have answers we already know. They appear here after you have labelled 25 more
+          images, so that you cannot tell which ones they were while you work.
+        </p>
+        {profile.accuracy.length === 0 ? (
+          <p>No test images to show yet.</p>
+        ) : (
+          <table className="accuracy">
+            <thead>
+              <tr>
+                <th scope="col">Script</th>
+                <th scope="col">Test images</th>
+                <th scope="col">Exactly right</th>
+                <th scope="col">Letters right</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {profile.accuracy.map((row) => (
+                <tr key={row.scriptClass}>
+                  <th scope="row">{CLASS_NAMES[row.scriptClass] ?? row.scriptClass}</th>
+                  <td>{row.answered}</td>
+                  <td>{percent(row.passed / row.answered)}</td>
+                  <td>{percent(row.accuracy)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
 
-      {profile.checks.length > 0 && (
-        <>
-          <h2>Past test images</h2>
-          <p className="hint">
-            If you think an expected answer is wrong, dispute it. A reviewer will look, and if they agree
-            your accuracy is worked out again.
-          </p>
-          <ul className="past-checks">
-            {profile.checks.map((check) => (
-              <PastCheckRow key={check.id} check={check} onDisputed={load} />
-            ))}
-          </ul>
-        </>
-      )}
+        {profile.checks.length > 0 && (
+          <>
+            <h2>Past test images</h2>
+            <p className="hint">
+              If you think an expected answer is wrong, dispute it. A reviewer will look, and if they agree
+              your accuracy is worked out again.
+            </p>
+            <ul className="past-checks">
+              {profile.checks.map((check) => (
+                <PastCheckRow key={check.id} check={check} onDisputed={load} />
+              ))}
+            </ul>
+          </>
+        )}
 
-      {profile.disputes.length > 0 && (
-        <>
-          <h2>Your disputes</h2>
-          <ul className="past-checks">
-            {profile.disputes.map((dispute) => (
-              <li key={dispute.id} className="past-check">
-                <img className="thumbnail" src={dispute.imageUrl} alt="A disputed image" />
-                <dl>
-                  <dt>{dispute.kind === "quiz" ? "Quiz answer" : "Expected"}</dt>
-                  <dd>
-                    <AnswerText answer={dispute.answer} />
-                  </dd>
-                  <dt>You suggested</dt>
-                  <dd>
-                    <AnswerText answer={dispute.proposed} />
-                  </dd>
-                </dl>
-                <div className="past-check-result">
-                  <p>{OUTCOMES[dispute.outcome]}</p>
-                  {dispute.reviewerNote && <p className="hint">Reviewer: {dispute.reviewerNote}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-    </main>
+        {profile.disputes.length > 0 && (
+          <>
+            <h2>Your disputes</h2>
+            <ul className="past-checks">
+              {profile.disputes.map((dispute) => (
+                <li key={dispute.id} className="past-check">
+                  <img className="thumbnail" src={dispute.imageUrl} alt="A disputed image" />
+                  <dl>
+                    <dt>{dispute.kind === "quiz" ? "Quiz answer" : "Expected"}</dt>
+                    <dd>
+                      <AnswerText answer={dispute.answer} />
+                    </dd>
+                    <dt>You suggested</dt>
+                    <dd>
+                      <AnswerText answer={dispute.proposed} />
+                    </dd>
+                  </dl>
+                  <div className="past-check-result">
+                    <p>{OUTCOMES[dispute.outcome]}</p>
+                    {dispute.reviewerNote && <p className="hint">Reviewer: {dispute.reviewerNote}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Sheet>
+    </Frame>
   );
 }

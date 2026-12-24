@@ -1,13 +1,16 @@
+/* The page is drawn like a printed Manchu book: paper, ink, ruled columns, and one red. */
 :root {
-  --text: #171717;
-  --muted: #666666;
-  --line: #808080;
-  --surface: #ffffff;
-  --radius: 5px;
-  --right: #008000;
-  --wrong: #ff0000;
-  font-family: Arial, Helvetica, sans-serif;
-  color: var(--text);
+  --paper: #eceee9;
+  --paper-dark: #d9ddd5;
+  --ink: #17191a;
+  --muted: #4b5150;
+  --line: #a9afa8;
+  --red: #a3261b;
+  --red-dark: #6f160e;
+  font-family: "Gentium Plus", "Gentium Book Plus", Georgia, serif;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ink);
 }
 
 * {
@@ -21,49 +24,104 @@
 
 body {
   margin: 0;
-  background: var(--surface);
+  background: var(--paper);
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 18px 28px 28px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
 }
 
 a {
-  color: inherit;
+  color: var(--red);
 }
+
+a:hover {
+  color: var(--red-dark);
+}
+
+h1,
+h2,
+p,
+figure,
+fieldset {
+  margin: 0;
+}
+
+h1 {
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+h2,
+figcaption,
+legend {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+figcaption,
+legend {
+  margin-bottom: 10px;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+/* Fields and buttons */
 
 input,
 select,
+textarea,
 button {
+  color: inherit;
   font: inherit;
 }
 
-input:not([type="radio"], [type="checkbox"]),
-select {
+input:not([type="radio"], [type="checkbox"], [type="range"]),
+select,
+textarea {
   display: block;
   width: 100%;
-  margin-top: 0.25rem;
-  padding: 0.5rem;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  min-height: 42px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
 }
 
-input[type="checkbox"] {
-  accent-color: var(--text);
+input[type="checkbox"],
+input[type="range"] {
+  accent-color: var(--red);
 }
 
 button {
-  padding: 0.5rem;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: none;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
 }
 
-button:hover:enabled,
-button:focus:enabled {
-  background: var(--text);
-  color: var(--surface);
+button:hover:enabled {
+  background: var(--paper-dark);
 }
 
 button:disabled {
@@ -71,213 +129,125 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button.link,
-button.link:hover:enabled,
-button.link:focus:enabled {
-  padding: 0;
+/* The one thing to do next. */
+button[type="submit"],
+button.primary,
+button.main-action {
+  border-color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+button[type="submit"]:hover:enabled,
+button.primary:hover:enabled,
+button.main-action:hover:enabled {
+  border-color: var(--red-dark);
+  background: var(--red-dark);
+}
+
+button.main-action {
+  width: 100%;
+  min-height: 60px;
+  font-size: 20px;
+}
+
+/* A choice that cannot be undone is outlined, so that it does not look like the usual next step. */
+button.danger {
+  background: none;
+  color: var(--red);
+}
+
+button.danger:hover:enabled {
+  color: #ffffff;
+}
+
+button.link {
+  min-height: 0;
+  padding: 4px 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--red);
+  text-align: left;
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.link:hover:enabled {
+  background: none;
+  color: var(--red-dark);
+}
+
+button.square {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
+summary {
+  cursor: pointer;
 }
 
 [role="alert"] {
-  color: var(--wrong);
+  color: var(--red);
+}
+
+.hint {
+  color: var(--muted);
 }
 
 .status {
   padding: 2rem;
+  color: var(--muted);
   text-align: center;
-  color: var(--muted);
-}
-
-.top-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 1rem;
-  box-shadow: rgba(0, 0, 0, 0.2) 0 5px 5px;
-}
-
-.top-bar strong {
-  font-size: 1.5rem;
-  font-weight: 800;
-}
-
-.font-picker {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.font-picker label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.font-message {
-  color: var(--muted);
-}
-
-.font-picker select {
-  width: auto;
-  margin-top: 0;
-  padding: 0.25rem;
-}
-
-.card {
-  display: grid;
-  gap: 1rem;
-  max-width: 26rem;
-  margin: 3rem auto;
-  padding: 1.5rem;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
-}
-
-.card h1 {
-  margin: 0;
-  font-size: 2rem;
-  font-weight: 800;
-}
-
-/* Buttons joined into one switch, with one pressed. */
-.tabs {
-  display: flex;
-  margin-bottom: 1rem;
-}
-
-.tabs button {
-  border-radius: 0;
-}
-
-.tabs button:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.tabs button:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
-  border-left-width: 0;
-}
-
-.tabs button[aria-current="true"] {
-  background: var(--text);
-  color: var(--surface);
-}
-
-.panel {
-  padding: 1.25rem;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
-}
-
-.introduction {
-  max-width: 44rem;
 }
 
 .notice {
-  padding: 0.75rem;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
 }
 
-.introduction h1 {
-  margin-top: 0;
-  font-size: 2rem;
-  font-weight: 800;
-}
-
-.introduction h2 {
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
-.progress {
-  margin-bottom: 1rem;
-}
-
-/* Numbered steps joined by lines, with a check once a phase is passed. */
-.phases {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  max-width: 30rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-
-.phases li {
-  position: relative;
+.actions {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+}
+
+.with-action {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.with-action button.link {
+  padding: 0;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.check {
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-  text-align: center;
+  gap: 10px;
+  min-height: 32px;
 }
 
-/* The line into each phase, from the centre of the one before. */
-.phases li + li::before {
-  content: "";
-  position: absolute;
-  top: calc(1.125rem - 1.5px);
-  right: 50%;
-  z-index: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--line);
-}
-
-.phase-number {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 2px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-  font-weight: 700;
-}
-
-.phase-number svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.phases li.active {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.phases li.active .phase-number {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--surface);
-  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.15);
-}
-
-.phases li.done {
-  color: var(--right);
-}
-
-.phases li.done::before,
-.phases li.done .phase-number {
-  border-color: var(--right);
-  background: var(--right);
-  color: var(--surface);
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 
 .visually-hidden {
@@ -289,83 +259,15 @@ button.link:focus:enabled {
   white-space: nowrap;
 }
 
-.progress p {
-  margin: 0 0 0.25rem;
-}
-
-.progress button {
-  margin-top: 0.5rem;
-}
-
-/* One row at any width: the marks shrink rather than wrap, so the order stays easy to read. */
-.marks {
-  display: flex;
-  gap: 0.2rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mark {
-  flex: 0 1 1.75rem;
-  min-width: 0;
-  aspect-ratio: 1;
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.mark svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.mark.right {
-  border-color: var(--right);
-  background: rgba(0, 255, 0, 0.2);
-  color: var(--right);
-}
-
-.mark.wrong {
-  border-color: var(--wrong);
-  background: rgba(255, 0, 0, 0.2);
-  color: var(--wrong);
-}
-
-.result {
-  width: fit-content;
-  margin: 0;
-  padding: 0.5rem;
-  border: 2px solid;
-  border-radius: var(--radius);
-  font-size: 1.3rem;
-  font-weight: 600;
-}
-
-.result.right {
-  border-color: var(--right);
-  background: rgba(0, 255, 0, 0.2);
-}
-
-.result.wrong {
-  border-color: var(--wrong);
-  background: rgba(255, 0, 0, 0.2);
-}
-
 dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.25rem 1rem;
+  gap: 4px 20px;
   margin: 0;
 }
 
 dt {
-  font-weight: 800;
+  color: var(--muted);
 }
 
 dd {
@@ -373,375 +275,218 @@ dd {
   overflow-wrap: anywhere;
 }
 
-/* The middle column is the gutter that holds the handle for resizing the letter forms. */
-.workspace {
-  --reference-default-width: 19rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1rem auto;
-  padding: 1rem;
-}
+/* The top bar */
 
-/* The letter forms take two columns of letters once the form still fits beside them. */
-@media (min-width: 100rem) {
-  .workspace {
-    --reference-default-width: 38rem;
-  }
-}
-
-/* Wider still, and the table has more room on big screens. */
-@media (min-width: 103rem) {
-  .workspace {
-    --reference-default-width: 46.5rem;
-  }
-}
-
-.work {
-  container: work / inline-size;
-}
-
-.labelling {
-  display: grid;
-  /* The form keeps enough width to read, and the images wrap beside it instead. */
-  grid-template-columns: minmax(0, auto) minmax(min(18rem, 100%), 1fr);
-  gap: 2rem;
-}
-
-.comparison {
+.top-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
-}
-
-figure {
-  margin: 0;
-}
-
-figcaption {
-  margin-bottom: 0.5rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.crop {
-  display: block;
-  max-width: 100%;
-  border-radius: var(--radius);
-}
-
-.manchu {
-  font-family: var(--manchu-font, "Noto Sans Mongolian"), "Noto Sans Mongolian", serif;
-  writing-mode: vertical-lr;
-}
-
-.manchu.preview {
-  display: block;
-  min-width: 6rem;
-  min-height: 24rem;
-  font-size: 6.5rem;
-}
-
-.fields {
-  display: grid;
-  gap: 0.75rem;
-  align-content: start;
-  justify-items: start;
-  max-width: 36rem;
-}
-
-.fields > * {
-  max-width: 100%;
-}
-
-.abkai-field,
-.fields details,
-.fields fieldset {
-  width: 100%;
-}
-
-fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-legend {
-  margin-bottom: 0.25rem;
-  padding: 0;
-}
-
-/* Radio buttons dressed as a switch, which keeps their arrow keys and announcements. */
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 0 0 2px 2px;
-}
-
-.choices label {
-  position: relative;
-  margin: 0 0 -2px -2px;
-  padding: 0.5rem;
-  border: 2px solid var(--text);
-  transition: background-color 0.2s, color 0.2s;
-}
-
-.choices label:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.choices label:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-.choices label:has(input:checked) {
-  background: var(--text);
-  color: var(--surface);
-}
-
-.choices label:has(input:focus-visible) {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-.choices input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.not-manchu {
-  display: block;
-  margin-top: 0.75rem;
-}
-
-.unsure {
-  display: block;
-  margin-top: 0.25rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.hint,
-.romanization {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.abkai-field input {
-  font-size: 1.15rem;
-}
-
-.abkai-field p {
-  margin: 0.25rem 0 0;
-}
-
-.actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.page-view {
-  position: relative;
-  grid-column: 1 / -1;
-  max-width: 56rem;
-}
-
-.page-view img {
-  display: block;
-  width: 100%;
-}
-
-.word-box {
-  position: absolute;
-  outline: 3px solid #e0301e;
-  box-shadow: 0 0 0 1px #fff;
-  pointer-events: none;
-}
-
-.reference-handle {
-  display: flex;
   align-items: center;
-  justify-content: center;
-  max-height: calc(100vh - 5rem);
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
+  gap: 4px 24px;
+  padding: 0 4px 14px;
 }
 
-.reference-handle::before {
-  content: "";
-  width: 4px;
-  height: 3rem;
-  border-radius: var(--radius);
-  background: var(--line);
-  transition: background-color 0.2s;
+.top-bar .title {
+  margin-right: 8px;
+  font-size: 26px;
+  line-height: 1.2;
 }
 
-.reference-handle:hover::before,
-.reference-handle:focus-visible::before {
-  background: var(--text);
-}
-
-.reference-handle:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: -2px;
-  border-radius: var(--radius);
-}
-
-/* The minimum and the space kept for the work match the limits in Reference.tsx. */
-.reference {
-  container: reference / inline-size;
-  width: var(--reference-width, var(--reference-default-width));
-  min-width: 19rem;
-  max-width: max(19rem, calc(100vw - 24rem));
-  max-height: calc(100vh - 5rem);
-  overflow-y: auto;
-}
-
-.reference h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
-}
-
-.reference-contents {
-  display: grid;
-  gap: 0.75rem 1rem;
-}
-
-.resources {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: 0.9rem;
-}
-
-/* Separate buttons, so that they wrap cleanly in a narrow panel. */
-.letter-tabs {
+.tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-bottom: 0.75rem;
+  gap: 0 24px;
 }
 
-.letter-tabs button {
-  padding: 0.35rem 0.5rem;
-  font-size: 0.9rem;
+.top-bar .tabs {
+  flex-grow: 1;
 }
 
-.letter-tabs button[aria-selected="true"] {
-  background: var(--text);
-  color: var(--surface);
+/* Keeps the font menu and links at the right, also without tabs or on a second line. */
+.font-picker {
+  margin-left: auto;
 }
 
-/* One table flowing through as many equal columns as fit. */
-.letter-columns {
-  columns: 15.5rem;
-  column-gap: 1rem;
+.tabs button {
+  padding: 0 2px;
+  border: 0;
+  font-size: 19px;
 }
 
-/* Wide enough for the extra column of forms written alone. */
-.letter-columns.with-alone {
-  columns: 19rem;
+.tabs button:hover:enabled {
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 
-/* Chromium repeats the header in the second column only when the header cannot be split. */
-.reference tr,
-.reference thead {
-  break-inside: avoid;
-}
-
-.reference table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.reference th,
-.reference td {
-  padding: 0.25rem;
-  border: 1px solid var(--line);
-  font-weight: normal;
-  text-align: center;
-}
-
-.manchu.letter {
-  display: inline-block;
-  font-size: 2.5rem;
-}
-
-/* The extra column for forms written alone only fits a narrow panel with smaller letters. */
-@container reference (max-width: 20rem) {
-  .reference .with-alone td {
-    padding: 0.15rem;
-  }
-
-  .with-alone .manchu.letter {
-    font-size: 2.2rem;
-  }
-}
-
-/* This depends on the room left by the letter forms, which the user can resize. */
-@container work (max-width: 53rem) {
-  .labelling {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .manchu.preview {
-    min-height: 16rem;
-  }
-}
-
-@media (max-width: 60rem) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-
-  .reference-handle {
-    display: none;
-  }
-
-  .reference {
-    width: auto;
-    min-width: 0;
-    max-width: none;
-    max-height: none;
-  }
-}
-
-.held-back h2 {
-  margin: 0 0 0.25rem;
-  font-size: 1.25rem;
-}
-
-.held-back > .hint {
-  max-width: 40rem;
-  margin-bottom: 1.5rem;
-}
-
-.agreed-category {
-  margin: 0;
-  font-size: 2rem;
+.tabs button[aria-current="page"] {
+  box-shadow: inset 0 -4px 0 var(--red);
   font-weight: 700;
 }
 
-.agreed-abkai {
-  font-size: 1.5rem;
+.top-bar .link[aria-current="page"] {
+  font-weight: 700;
 }
 
-.answer-form {
-  display: grid;
-  gap: 0.75rem;
-  width: 100%;
-}
-
-.answer-entry {
+.font-picker label {
   display: flex;
-  gap: 1rem;
-  align-items: start;
+  align-items: center;
+  gap: 8px;
+}
+
+.font-picker select {
+  width: auto;
+  max-width: 14rem;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 6px;
+}
+
+.tab-hint {
+  padding: 0 4px 14px;
+  color: var(--muted);
+}
+
+/* The printed border, with ruled columns inside it */
+
+.frame {
+  display: flex;
+  flex-grow: 1;
+  padding: 5px;
+  border: 9px solid var(--ink);
+}
+
+.frame-inner {
+  display: grid;
+  flex-grow: 1;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  min-width: 0;
+  border: 1px solid var(--ink);
+}
+
+/* The rules between columns are the ink behind them showing through the gaps, so they stay right when the
+   columns wrap. */
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  min-width: 0;
+  border-right: 1px solid var(--ink);
+  background: var(--ink);
+}
+
+.column {
+  flex: 1 1 250px;
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--paper);
+}
+
+/* A form whose parts are columns of the page. */
+.column-group {
+  display: contents;
+}
+
+.image-column {
+  display: flex;
+  flex: 2 1 250px;
+  flex-direction: column;
+}
+
+.reading-column {
+  display: flex;
+  flex: 1 1 230px;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reading-column > figcaption {
+  margin-bottom: -4px;
+}
+
+.form-column {
+  display: flex;
+  flex: 2 1 270px;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.large-page {
+  flex: 3 1 500px;
+}
+
+.answer-column {
+  display: flex;
+  flex: 1 1 210px;
+  flex-direction: column;
+}
+
+.result-column {
+  display: flex;
+  flex: 2 1 340px;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sheet {
+  flex: 3 1 500px;
+}
+
+.spine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.spine-end {
+  width: 100%;
+  height: 34px;
+  background: var(--ink);
+}
+
+.fishtail {
+  display: block;
+  width: 100%;
+  height: 38px;
+  margin: -1px 0;
+  fill: var(--ink);
+}
+
+.spine-title {
+  flex-grow: 1;
+  padding-top: 18px;
+  font-size: 36px;
+}
+
+.spine-count {
+  padding: 0 6px 14px;
+  font-size: 15px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.spine-count strong {
+  display: block;
+  font-size: 30px;
+}
+
+/* Manchu text */
+
+.manchu {
+  font-family: var(--manchu-font, "Noto Sans Mongolian"), "Noto Sans Mongolian", serif;
+  line-height: 1.25;
+  white-space: nowrap;
+  writing-mode: vertical-lr;
+}
+
+.reading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 430px;
+  overflow: hidden;
+}
+
+.wrong-reading {
+  color: var(--red);
 }
 
 .manchu.small-preview {
@@ -751,101 +496,528 @@ legend {
 }
 
 .answer-text {
+  vertical-align: middle;
   display: inline-flex;
-  gap: 0.5rem;
   align-items: center;
+  gap: 8px;
 }
 
-.note {
+/* The image to label, and the page it comes from */
+
+.crop {
+  display: block;
+  flex: none;
+  margin: auto;
+}
+
+.crop-window {
+  display: flex;
+  flex: none;
+  height: 520px;
+  overflow: auto;
+}
+
+.answer-column .crop-window,
+.answer-column .reading {
+  flex: 1 1 400px;
+  height: auto;
+}
+
+.crop-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 14px;
+}
+
+.crop-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crop-controls input {
+  width: 110px;
+  margin: 0;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zoom-level {
+  min-width: 46px;
+  text-align: center;
+}
+
+.page-window {
+  overflow: auto;
+  border: 1px solid var(--ink);
+  scrollbar-color: #6d7472 var(--paper);
+  scrollbar-width: thin;
+}
+
+.page-window.zoomed {
+  cursor: grab;
+}
+
+.page-window.zoomed:active {
+  cursor: grabbing;
+}
+
+.page-sheet {
+  position: relative;
+}
+
+.page-sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.word-box {
+  position: absolute;
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+  pointer-events: none;
+}
+
+.page-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+.page-controls .link {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* Radio buttons dressed as switches, which keeps their arrow keys and announcements. */
+.switch {
+  display: flex;
+  border: 1px solid var(--ink);
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.switch label,
+.kinds label {
+  position: relative;
   display: grid;
-  gap: 0.25rem;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+}
+
+.switch label {
+  flex: 1;
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.kinds label {
+  border: 1px solid var(--ink);
+}
+
+.switch label:hover,
+.kinds label:hover {
+  background: var(--paper-dark);
+}
+
+.switch label:has(input:checked),
+.kinds label:has(input:checked) {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.switch label:has(input:focus-visible),
+.kinds label:has(input:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+.switch input,
+.kinds input {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
 }
 
-textarea {
+.not-manchu {
+  margin-top: 20px;
+}
+
+/* Abkai fields */
+
+.abkai-field.large label {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.abkai-field.large input {
+  height: 64px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  background: none;
+  font-size: 38px;
+}
+
+.abkai-field.large input:focus-visible {
+  outline: 0;
+  border-bottom-color: var(--red);
+}
+
+.abkai-note {
+  min-height: 26px;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.unsure-about {
+  margin: 6px 0 0 30px;
+}
+
+.unsure-about legend {
+  margin: 0;
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.extras {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.extras details > :not(summary) {
+  margin-top: 8px;
+}
+
+.style-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.shortcuts {
+  gap: 2px 16px;
+}
+
+.shortcuts > div {
+  display: contents;
+}
+
+.shortcuts dt {
+  color: inherit;
+}
+
+/* Letter forms */
+
+.reference {
+  flex: 2 1 300px;
+}
+
+.reference-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.reference-head h2 {
+  white-space: nowrap;
+}
+
+.reference-head select {
+  width: auto;
+  min-width: 0;
+  max-width: 180px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 6px;
+}
+
+.letters {
   width: 100%;
-  padding: 0.5rem;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
-  font: inherit;
-}
-
-.dispute-form {
-  display: grid;
-  gap: 0.5rem;
-  width: 100%;
-  max-width: 32rem;
-}
-
-.profile {
-  max-width: 60rem;
-}
-
-.profile h2 {
-  font-size: 1.25rem;
-}
-
-.accuracy {
   border-collapse: collapse;
+  text-align: center;
 }
 
-.accuracy th,
-.accuracy td {
-  padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+.letters thead th {
+  padding: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.letters tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.letters th:first-child {
+  padding-left: 0;
   text-align: left;
 }
 
-.past-checks {
-  display: grid;
-  gap: 1rem;
+.letters tbody th {
+  font-size: 21px;
+  font-weight: 400;
+}
+
+/* Fixed heights, so that the rows stay put when the letters turn into buttons. */
+.letters tbody th,
+.letters td {
+  height: 48px;
+  padding: 0 3px;
+}
+
+.letters .letter {
+  display: inline-block;
+  font-size: 27px;
+  vertical-align: middle;
+}
+
+.letters.long tbody th,
+.letters.long td {
+  height: 42px;
+}
+
+.letters.long .letter {
+  font-size: 23px;
+}
+
+.type-letter {
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--red);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.letters.long .type-letter {
+  min-height: 34px;
+}
+
+.resources {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Training */
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 40px;
+  padding: 2px 4px 16px;
+}
+
+.progress-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 19px;
+  list-style: none;
+}
+
+.phases li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phases .done {
+  color: var(--ink);
+}
+
+.phases .active {
+  padding: 0 12px;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.phases svg {
+  width: 18px;
+  height: 18px;
+}
+
+.phases svg,
+.mark svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.marks {
+  display: flex;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.past-check {
+.mark {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--line);
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #6d7472;
+  border-radius: 50%;
 }
 
-/* Crops are small, so they are scaled up to a fixed height, as on the labelling screen. */
-.thumbnail {
-  width: auto;
-  height: 10rem;
-  max-width: 8rem;
-  object-fit: contain;
-  object-position: top;
-  border-radius: var(--radius);
+.mark svg {
+  width: 17px;
+  height: 17px;
 }
 
-@media (max-width: 40rem) {
-  .past-check {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .past-check-result {
-    grid-column: 1 / -1;
-  }
+.mark.right {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
 }
 
-.recent-decisions {
-  margin-top: 2rem;
+.mark.wrong {
+  border: 2px solid var(--red);
+  color: var(--red);
 }
 
-.recent-decisions summary {
-  cursor: pointer;
+.verdict.wrong,
+.result.wrong {
+  color: var(--red);
+}
+
+.result {
+  font-size: 19px;
   font-weight: 700;
+}
+
+.diff-letters {
+  margin-bottom: 10px;
+  font-size: 56px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.diff-missing {
+  font-weight: 700;
+  text-decoration: underline 4px;
+  text-underline-offset: 8px;
+}
+
+.diff-extra {
+  color: var(--red);
+  text-decoration: line-through 3px;
+}
+
+.introduction,
+.qualified {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.introduction {
+  max-width: 44rem;
+}
+
+.introduction ol {
+  margin: 0;
+}
+
+.introduction button,
+.introduction .notice {
+  justify-self: start;
+  margin: 0;
+}
+
+/* Review */
+
+.sheet .tabs {
+  margin-bottom: 18px;
+}
+
+.held-back > .hint {
+  max-width: 44rem;
+  margin: 4px 0 20px;
+}
+
+.labelling {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+
+.comparison {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: start;
+}
+
+.fields {
+  display: grid;
+  flex: 1 1 300px;
+  gap: 14px;
+  align-content: start;
+  max-width: 36rem;
+}
+
+.page-preview {
+  width: 230px;
+}
+
+.page-preview.large {
+  width: min(100%, 44rem);
+}
+
+.agreed-category {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.agreed-abkai {
+  font-size: 1.5rem;
 }
 
 .readings {
   display: grid;
-  gap: 0.75rem;
-  width: 100%;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -854,55 +1026,177 @@ textarea {
 .readings li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 1rem;
+  gap: 16px;
   align-items: center;
-  padding-bottom: 0.75rem;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
 
-.credit {
-  max-width: 32rem;
-  margin-top: 2rem;
+kbd {
+  padding: 0 6px;
+  border: 1px solid var(--ink);
+  font: inherit;
 }
 
-.credit form {
+.recent-decisions {
+  margin-top: 32px;
+}
+
+.recent-decisions ul {
+  margin-top: 12px;
+}
+
+.answer-form,
+.dispute-form {
   display: grid;
-  gap: 0.75rem;
+  gap: 14px;
+  width: 100%;
+  max-width: 32rem;
+}
+
+.dispute-form .link {
+  justify-self: start;
+}
+
+.answer-entry {
+  display: flex;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Progress, admin, and account pages */
+
+.profile h2:not(:first-child) {
+  margin-top: 32px;
+}
+
+.profile .hint {
+  max-width: 44rem;
+}
+
+.profile .accuracy,
+.profile .past-checks,
+.profile .hint + p {
+  margin-top: 14px;
+}
+
+.accuracy {
+  border-collapse: collapse;
+}
+
+.accuracy th,
+.accuracy td {
+  padding: 5px 24px 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.accuracy thead th {
+  color: var(--muted);
+}
+
+.past-checks {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.past-check,
+.labelled {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.past-check {
+  grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.past-check-result {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.labelled {
+  grid-template-columns: 8rem minmax(0, 1fr);
+}
+
+.labelled p {
+  margin-bottom: 8px;
+}
+
+.labelled .page-viewer {
+  max-width: 44rem;
+}
+
+/* Crops are small, so they are scaled up to a fixed height, as on the labelling screen. */
+.thumbnail {
+  width: auto;
+  height: 10rem;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: top left;
+}
+
+.labelled-images {
+  display: grid;
+  gap: 16px;
+}
+
+.labelled-images > label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.labelled-images > label select {
+  width: auto;
+  margin: 0;
+}
+
+.pager {
+  display: flex;
+  gap: 16px;
+  align-items: center;
 }
 
 .account,
 .invites {
   display: grid;
-  gap: 1.5rem;
+  gap: 32px;
+  align-content: start;
+}
+
+.account > *,
+.invites > * {
   max-width: 36rem;
 }
 
-.account h2,
-.invites h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
+.account section {
+  display: grid;
+  gap: 12px;
 }
 
 .account-form {
   display: grid;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 14px;
 }
 
-.account-form label,
-.card label {
-  display: grid;
-  gap: 0.25rem;
+.password-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-button.danger {
-  border-color: var(--wrong);
-}
-
-button.danger:hover:enabled,
-button.danger:focus:enabled {
-  background: var(--wrong);
-  color: var(--surface);
+.password-row input:not([type="radio"]) {
+  flex: 1;
+  margin: 0;
 }
 
 .qr {
@@ -913,255 +1207,153 @@ button.danger:focus:enabled {
 
 .secret,
 .invite-link {
-  overflow-wrap: anywhere;
   font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.recovery-codes {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
 }
 
 .recovery-codes ul {
   display: grid;
   grid-template-columns: repeat(2, max-content);
-  gap: 0.25rem 2rem;
+  gap: 4px 32px;
+  margin: 0;
   padding: 0;
-  list-style: none;
   font-size: 1.1rem;
-}
-
-.labelled-images {
-  display: grid;
-  gap: 1rem;
-}
-
-.labelled-images h2 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.labelled-images > label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.labelled-images > label select {
-  width: auto;
-  margin-top: 0;
-}
-
-.labelled {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.labelled p {
-  margin: 0 0 0.5rem;
-}
-
-.pager {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.session-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  align-items: baseline;
-  margin-bottom: 0.75rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.crop-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.crop-controls button:not(.link) {
-  min-width: 2rem;
-  padding: 0.1rem 0.4rem;
-}
-
-.crop-controls label {
-  display: flex;
-  gap: 0.25rem;
-  align-items: center;
-}
-
-.crop-controls input[type="range"] {
-  width: 5rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.page-view.small {
-  width: 12rem;
-  max-width: 100%;
-}
-
-.page-view.small .word-box {
-  outline-width: 2px;
-}
-
-.shortcuts dl {
-  display: grid;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-}
-
-.shortcuts dl > div {
-  display: contents;
-}
-
-kbd {
-  padding: 0 0.3rem;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  font-family: inherit;
-  font-size: 0.85rem;
-}
-
-.password-field {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.password-row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: stretch;
-}
-
-.password-row input {
-  flex: 1;
-  margin-top: 0;
-}
-
-.type-letter {
-  min-width: 2.5rem;
-  padding: 0.1rem 0.4rem;
-  font-weight: inherit;
-}
-
-.qualified {
-  max-width: 40rem;
-}
-
-.qualified h2 {
-  margin-top: 0;
-}
-
-.diff-letters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem;
-  font-size: 1.4rem;
-  letter-spacing: 0.05em;
-}
-
-.diff-missing {
-  color: var(--right);
-  font-weight: 700;
-  text-decoration: underline 3px;
-}
-
-.diff-extra {
-  color: var(--wrong);
-  text-decoration: line-through 3px;
-}
-
-.workspace.without-reference {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.tab-hint {
-  margin: -0.5rem 0 1rem;
-}
-
-.tabs .count {
-  font-weight: 700;
-}
-
-.page-preview.large {
-  flex-basis: 100%;
-}
-
-.page-preview.large .page-view {
-  max-width: 40rem;
-}
-
-.shortcut-hint {
-  margin: 0;
-}
-
-.reading-and-page {
-  display: grid;
-  gap: 1rem;
-  align-content: start;
-}
-
-/* The controls under a crop wrap to its width, so they do not push the reading aside. */
-.crop-figure {
-  width: min-content;
-  min-width: 11rem;
-}
-
-/* The crop keeps its own size here, limited by the window rather than the narrow column. */
-.crop-figure .crop {
-  max-width: calc(100vw - 2rem);
+  list-style: none;
 }
 
 .own-fonts {
   display: grid;
-  gap: 0.25rem;
+  gap: 4px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .own-fonts li {
   display: flex;
-  gap: 1rem;
+  gap: 16px;
   align-items: baseline;
 }
 
+/* Pages without the frame, which borrow its double border */
+
+.card,
 .font-dialog {
-  max-width: min(32rem, calc(100vw - 2rem));
+  border: 9px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: -15px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.card {
+  display: grid;
+  gap: 16px;
+  width: min(28rem, 100%);
+  margin: 3rem auto;
+  padding: 30px;
+}
+
+.card .link {
+  justify-self: start;
+}
+
+.font-dialog {
+  max-width: min(34rem, calc(100vw - 2rem));
   padding: 0;
-  border: 2px solid var(--text);
-  border-radius: var(--radius);
-  color: var(--text);
-  background: var(--surface);
 }
 
 .font-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4);
+  background: rgb(23 25 26 / 50%);
 }
 
 .font-dialog-body {
   display: grid;
-  gap: 0.75rem;
-  padding: 1.25rem;
+  gap: 14px;
+  padding: 26px;
 }
 
-.font-dialog h2 {
-  margin: 0;
-  font-size: 1.25rem;
-}
+/* On a phone the columns stack, and the folded edge moves to the foot of the page. */
+@media (max-width: 45rem) {
+  #root {
+    padding: 12px 10px;
+  }
 
-.font-dialog p {
-  margin: 0;
-}
+  .frame {
+    padding: 3px;
+    border-width: 5px;
+  }
 
-.font-file {
-  display: grid;
-  gap: 0.25rem;
+  .frame-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columns {
+    border-right: 0;
+  }
+
+  .column {
+    padding: 14px;
+  }
+
+  .spine {
+    border-top: 1px solid var(--ink);
+  }
+
+  .spine-end,
+  .fishtail,
+  .spine-title {
+    display: none;
+  }
+
+  .spine-count {
+    padding: 10px;
+    font-size: inherit;
+  }
+
+  .spine-count strong {
+    display: inline;
+    font-size: inherit;
+  }
+
+  .crop-window {
+    height: auto;
+    max-height: 520px;
+  }
+
+  .reading {
+    height: 260px;
+  }
+
+  /* The answer comes straight after the image, without scrolling past the page. */
+  .reading-column {
+    order: 1;
+  }
+
+  .reference {
+    order: 2;
+  }
+
+  .font-picker {
+    margin-left: 0;
+  }
+
+  .past-check {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+
+  .past-check-result {
+    grid-column: 1 / -1;
+  }
+
+  .sheet table {
+    display: block;
+    overflow-x: auto;
+  }
 }

@@ -10,7 +10,7 @@ export function LicensePrompt({ onAccept }: { onAccept: () => void }) {
         </a>{" "}
         license.
       </p>
-      <button type="button" onClick={onAccept}>
+      <button type="button" className="primary" onClick={onAccept}>
         I agree
       </button>
     </section>

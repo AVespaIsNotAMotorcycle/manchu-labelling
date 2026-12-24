@@ -68,7 +68,7 @@ function AddFontDialog({ dialog, onAdded }: { dialog: RefObject<HTMLDialogElemen
         </label>
         {message && <p role="status">{message}</p>}
         <div className="actions">
-          <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
+          <button type="button" onClick={() => dialog.current?.close()}>
             Close
           </button>
         </div>
@@ -77,6 +77,9 @@ function AddFontDialog({ dialog, onAdded }: { dialog: RefObject<HTMLDialogElemen
     document.body,
   );
 }
+
+/** The menu item that opens the dialog. Font IDs never look like this. */
+const ADD_FONT = "add-a-font";
 
 /** Chooses the Manchu font, and lets the user add a font file of their own. */
 export function FontPicker() {
@@ -88,18 +91,22 @@ export function FontPicker() {
     <div className="font-picker">
       <label>
         Manchu font
-        <select value={fontId} onChange={(event) => setFontId(event.target.value)}>
+        <select
+          value={fontId}
+          onChange={(event) => {
+            if (event.target.value === ADD_FONT) dialog.current?.showModal();
+            else setFontId(event.target.value);
+          }}
+        >
           {fonts.map(({ id, name, own }) => (
             <option key={id} value={id}>
               {name}
               {own ? " (yours)" : ""}
             </option>
           ))}
+          <option value={ADD_FONT}>Add a font…</option>
         </select>
       </label>
-      <button type="button" className="link" onClick={() => dialog.current?.showModal()}>
-        Add a font
-      </button>
       <AddFontDialog dialog={dialog} onAdded={setFontId} />
     </div>
   );
