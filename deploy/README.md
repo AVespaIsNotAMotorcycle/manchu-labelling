@@ -24,7 +24,8 @@ Nothing here has been deployed yet. These steps were tested by running the stack
    `ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable`. Docker's published ports are
    only 80 and 443.
 2. Clone the repository on the server, and copy `deploy/.env.example` to `deploy/.env`. Fill it in,
-   making each secret with `openssl rand -base64 48`. Keep a copy of `.env` somewhere safe and
+   making each secret with `openssl rand -hex 32`. Do not use base64 for `MONGO_APP_PASSWORD`: it goes
+   into a URL, where a `/` stops the API from starting. Keep a copy of `.env` somewhere safe and
    private: without `SECRETS_KEY`, two-factor logins stop working. Run `chmod 600 .env`, since it holds
    every secret.
 
@@ -51,19 +52,38 @@ Nothing here has been deployed yet. These steps were tested by running the stack
 
 ## Images and data
 
-Volumes, crops, and quiz images are prepared on your own machine with the pipeline, as in development.
-To move them to the server:
+Volumes, crops, known labels, and quiz images are prepared on your own machine, as in development.
+`copy-data` then moves them to the server's empty database. It keeps IDs, held-back choices, and the
+checks moved to the quiz. It leaves behind accounts, labels, quiz answers, disputes, reviews, and releases,
+along with answers confirmed from held-back words, since those rest on the labels left behind.
 
-1. Copy the image files to the server's `storage` volume, for example:
+1. On your own machine, with the development database running, export to a new folder. This only reads
+   the database. Check the counts it prints, including what is left behind:
 
    ```sh
-   rsync -a data/storage/ server:/tmp/storage/
-   ssh server 'docker run --rm -v manchu-labelling_storage:/storage -v /tmp/storage:/from alpine cp -an /from/. /storage/'
+   docker compose up -d mongo
+   npm run copy-data -w server -- export data/app-data
    ```
 
-2. Run the import scripts against the server's database. The simplest way is to copy the files they
-   read to the server and run them in the API container as root, since they write to the image
-   volume, for example `docker compose exec --user root api node server/src/scripts/import-segments.ts ...`.
+2. Copy the folder to your home folder on the server:
+
+   ```sh
+   rsync -a data/app-data server:
+   ```
+
+3. On the server, from the `deploy` folder, import it. It runs as root because it writes to the image
+   volume. It refuses to run if the database already has any of this data:
+
+   ```sh
+   docker compose run --rm --user root -v ~/app-data:/app-data:ro api \
+     node server/src/scripts/copy-data.ts import /app-data
+   ```
+
+4. Delete `app-data` in both places. It holds the answers to the hidden checks.
+
+This is for the first setup only. `import-segments` and `import-training` do not work in the API
+container yet: they need git or write images to the wrong folder. Adding a volume to a running server
+needs that fixed first.
 
 Images are served from the server's disk and synced to R2 each night. Serving them straight from R2
 would need a storage adapter in the API, which is not built yet.
