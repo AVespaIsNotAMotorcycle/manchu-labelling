@@ -15,6 +15,7 @@
     "split-real-training": "node src/scripts/split-real-training.ts",
     "import-known-labels": "node src/scripts/import-known-labels.ts",
     "check-results": "node src/scripts/check-results.ts",
+    "copy-data": "node src/scripts/copy-data.ts",
     "hold-back": "node src/scripts/hold-back.ts",
     "move-checks-to-quiz": "node src/scripts/move-checks-to-quiz.ts",
     "set-volume": "node src/scripts/set-volume.ts",
